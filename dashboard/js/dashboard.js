@@ -3943,6 +3943,7 @@ async function fetchRecentPosts() {
   const appItems = (app || []).map((p) => ({
     id: p.id, kind: "app", date: p.postedAt || p.created_at, text: p.text || "",
     results: p.results || [], metrics: p.metrics || {},
+    metricsUpdatedAt: p.metricsUpdatedAt || null,
     mediaUrls: p.mediaUrls || [], teamId: p.teamId || "",
   }));
 
@@ -3982,6 +3983,17 @@ function renderRecentPosts() {
   if (!container) return;
 
   const all = recentPostsAll || [];
+
+  // "Metrics last updated ..." summary across the posts shown. ISO strings sort
+  // lexicographically, so the last one after .sort() is the most recent.
+  const latestUpdated = all.map((p) => p.metricsUpdatedAt).filter(Boolean).sort().pop() || null;
+  const lastUpdatedEl = $("#analytics-last-updated");
+  if (lastUpdatedEl) {
+    lastUpdatedEl.innerHTML = latestUpdated
+      ? `Metrics last updated ${fmtDate(latestUpdated)}`
+      : `Metrics not refreshed yet — click <strong>Refresh</strong> to pull engagement.`;
+  }
+
   const posts = all.filter((p) => {
     if (analyticsPlatformFilter && !(p.results || []).some((r) => r.platform === analyticsPlatformFilter)) return false;
     if (analyticsTeamFilter && (p.teamId || "") !== analyticsTeamFilter) return false;
@@ -4085,7 +4097,7 @@ function renderRecentPosts() {
       : "";
     return `
       <div class="account-item" style="flex-direction:column;align-items:stretch;gap:4px;">
-        <div class="sli-meta" style="font-size:0.72rem;color:var(--text-muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${when} ${itemBadge(p, p.text)}</div>
+        <div class="sli-meta" style="font-size:0.72rem;color:var(--text-muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${when} ${itemBadge(p, p.text)}${p.metricsUpdatedAt ? ` · <span>metrics updated ${fmtDate(p.metricsUpdatedAt)}</span>` : ""}</div>
         <div class="account-item-name">${name || "<i>untitled</i>"}</div>
         ${p.mediaUrls?.length ? `<div class="recent-post-media" data-media-for="${p.id}" style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0;"></div>` : ""}
         ${platformChips}
