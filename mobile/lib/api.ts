@@ -99,6 +99,7 @@ export type RecentPost = {
   postedAt: string;
   results: PostResult[];
   metrics: Record<string, PostMetrics>;
+  metricsUpdatedAt?: string | null;
 };
 export const listRecentPosts = (limit = 50) =>
   api(`/api/posts/recent?limit=${limit}`).then((d) => (Array.isArray(d) ? d : []) as RecentPost[]);

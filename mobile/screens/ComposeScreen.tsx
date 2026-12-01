@@ -51,6 +51,22 @@ const TARGETS: Record<string, { labelKey: string; placeholder: string }> = {
 const CHAR_LIMIT = 5000;
 const MAX_MEDIA = 10;
 
+// Platforms with strict character limits for a single post (used for the
+// character counter and pre-post warnings). Omitted platforms fall back to
+// the global CHAR_LIMIT above.
+const CHAR_LIMITS: Record<string, number> = {
+  bluesky: 300,
+  threads: 500,
+  x: 280,
+  instagram: 2200,
+  linkedin: 3000,
+  tiktok: 2200,
+};
+
+function platformName(key: string): string {
+  return PLATFORMS.find((p) => p.key === key)?.name || key;
+}
+
 const TIMEZONES = [
   "UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
   "America/Anchorage", "America/Phoenix", "Pacific/Honolulu", "Europe/London", "Europe/Paris",
@@ -419,8 +435,18 @@ export default function ComposeScreen() {
         .map((p) => (p === "google_business" ? "Google Business" : p.charAt(0).toUpperCase() + p.slice(1)));
       if (required.length) warnings.push(fill(T.warn_require_text, { names: required.join(", ") }));
     }
+    for (const p of selected) {
+      const limit = CHAR_LIMITS[p];
+      if (limit && len > limit) {
+        warnings.push(fill(T.warn_chars, { names: platformName(p), limit, count: len }));
+      }
+    }
     return warnings;
   })();
+  const activeCharLimits = Array.from(selected)
+    .map((p) => CHAR_LIMITS[p])
+    .filter((n): n is number => typeof n === "number");
+  const charLimit = activeCharLimits.length ? Math.min(...activeCharLimits) : CHAR_LIMIT;
   const needTarget = Array.from(selected).find((p) => TARGETS[p]);
   const scheduleTime = to24h(time12, ampm);
   const willSchedule = scheduleTouched && !!(scheduleDate.trim() && scheduleTime.trim());
@@ -588,7 +614,7 @@ export default function ComposeScreen() {
           onPress={post} disabled={!canPost || loading}>
           {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{willSchedule ? T.schedule : T.post_action}</Text>}
         </TouchableOpacity>
-        <Text style={[styles.charCount, { color: len > 300 ? colors.warning : colors.textMuted }]}>{len} / {CHAR_LIMIT}</Text>
+        <Text style={[styles.charCount, { color: len > charLimit ? colors.warning : colors.textMuted }]}>{len} / {charLimit}</Text>
         </ScrollView>
       </KeyboardAvoidingView>
 

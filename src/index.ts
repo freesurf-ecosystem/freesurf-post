@@ -2200,7 +2200,7 @@ async function persistMetricsToRow(
     await fetch(`${supabaseUrl}/rest/v1/post_posts?id=eq.${postRowId}&user_id=eq.${userId}`, {
       method: "PATCH",
       headers: { ...authHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify({ metrics: merged }),
+      body: JSON.stringify({ metrics: merged, metrics_updated_at: new Date().toISOString() }),
     });
   } catch { /* best-effort */ }
 }
@@ -2472,7 +2472,7 @@ async function handleAnalyticsRefresh(
         await fetch(`${supabaseUrl}/rest/v1/post_posts?id=eq.${post.id}`, {
           method: "PATCH",
           headers: { ...authHeaders, "Content-Type": "application/json" },
-          body: JSON.stringify({ metrics }),
+          body: JSON.stringify({ metrics, metrics_updated_at: new Date().toISOString() }),
         });
         budget--;
         refreshed.push(post.id);
@@ -6138,7 +6138,7 @@ async function handleRecentPosts(
     const url = new URL(request.url);
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 500);
     const res = await fetch(
-      `${env.SUPABASE_URL || SUPABASE_URL}/rest/v1/post_posts?user_id=eq.${user.sub}&status=eq.posted&order=posted_at.desc.nullslast&limit=${limit}&select=id,text,platforms,results,metrics,posted_at,created_at,media_urls,bundle_team_id`,
+      `${env.SUPABASE_URL || SUPABASE_URL}/rest/v1/post_posts?user_id=eq.${user.sub}&status=eq.posted&order=posted_at.desc.nullslast&limit=${limit}&select=id,text,platforms,results,metrics,metrics_updated_at,posted_at,created_at,media_urls,bundle_team_id`,
       { headers: { apikey: env.SUPABASE_SECRET_KEY, Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}` } }
     );
     if (!res.ok) return json([], 200, headers);
@@ -6233,6 +6233,7 @@ async function handleRecentPosts(
         postedAt: p.posted_at || p.created_at,
         results,
         metrics: p.metrics || {},
+        metricsUpdatedAt: p.metrics_updated_at || null,
         mediaUrls: p.media_urls || [],
         teamId: p.bundle_team_id || undefined,
       };

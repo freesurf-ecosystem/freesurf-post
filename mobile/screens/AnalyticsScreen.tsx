@@ -21,6 +21,30 @@ function fmtNum(n: number): string {
   return String(n);
 }
 
+function fill(tpl: string, vars: Record<string, string>): string {
+  return Object.entries(vars).reduce(
+    (s, [k, v]) => s.replace(new RegExp(`\\{\\{${k}\\}\\}`, "g"), v),
+    tpl
+  );
+}
+
+function timeAgo(iso: string | null | undefined, T: Record<string, string>): string {
+  if (!iso) return "";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const sec = Math.floor((Date.now() - then) / 1000);
+  if (sec < 60) return T.time_just_now;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return fill(T.time_ago_minutes, { n: String(min) });
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return fill(T.time_ago_hours, { n: String(hr) });
+  const day = Math.floor(hr / 24);
+  if (day < 7) return fill(T.time_ago_days, { n: String(day) });
+  const wk = Math.floor(day / 7);
+  if (wk < 5) return fill(T.time_ago_weeks, { n: String(wk) });
+  return new Date(iso).toLocaleDateString();
+}
+
 function platformName(key: string): string {
   const map: Record<string, string> = {
     bluesky: "Bluesky", x: "X", linkedin: "LinkedIn", facebook: "Facebook",
@@ -392,6 +416,12 @@ export default function AnalyticsScreen() {
     );
   }
 
+  const latestUpdated = posts
+    .map((p) => p.metricsUpdatedAt)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .pop() || null;
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]}>
       <FlatList
@@ -404,6 +434,11 @@ export default function AnalyticsScreen() {
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.text }]}>{T.posts}</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>{T.analytics_subtitle}</Text>
+            {latestUpdated ? (
+              <Text style={[styles.lastUpdated, { color: colors.textMuted }]}>
+                {fill(T.metrics_last_updated, { time: timeAgo(latestUpdated, T) })}
+              </Text>
+            ) : null}
             {posts.length > 0 ? renderSummary(colors) : null}
           </View>
         }
@@ -416,6 +451,11 @@ export default function AnalyticsScreen() {
         renderItem={({ item }) => (
           <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.date, { color: colors.textMuted }]}>{new Date(item.postedAt).toLocaleString()}</Text>
+            {item.metricsUpdatedAt ? (
+              <Text style={[styles.metricsUpdated, { color: colors.textMuted }]}>
+                {fill(T.metrics_updated, { time: timeAgo(item.metricsUpdatedAt, T) })}
+              </Text>
+            ) : null}
             <Text style={[styles.postText, { color: colors.text }]} numberOfLines={4}>{item.text}</Text>
             {item.results.map((r, i) => renderResultRow(item, r, i))}
           </View>
@@ -433,6 +473,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, marginBottom: 12 },
   title: { fontSize: 24, fontWeight: "700", marginBottom: 4 },
   subtitle: { fontSize: 13, lineHeight: 18 },
+  lastUpdated: { fontSize: 12, marginTop: 4, fontStyle: "italic" },
   summary: { borderRadius: 12, borderWidth: 1, padding: 12, marginTop: 12 },
   summaryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   summaryStat: { minWidth: 72 },
@@ -448,6 +489,7 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 15, textAlign: "center" },
   row: { borderRadius: 12, padding: 16, marginBottom: 8, marginHorizontal: 16, borderWidth: 1 },
   date: { fontSize: 12, marginBottom: 6 },
+  metricsUpdated: { fontSize: 11, marginBottom: 6 },
   postText: { fontSize: 14, marginBottom: 10 },
   resultRow: { paddingVertical: 8, borderBottomWidth: 1 },
   resultTop: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
