@@ -99,8 +99,7 @@ async function recordSignupSource() {
   try {
     const supabase = await initSupabase();
     // Adds to monthly counts only; the server keeps no per-account answer.
-    const { error } = await supabase.rpc("record_signup_source", {
-      p_app: "post",
+    const { error } = await supabase.rpc("record_post_signup_source", {
       p_answer: answer || null,
       p_referrer: touch.referrer || null,
       p_ref: touch.ref || null,
