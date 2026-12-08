@@ -32,7 +32,7 @@
 -- bundle.social's own dashboard for the number they bill on.
 
 -- ============================================================================
--- Cleanup: first version used unprefixed names (empty; never written to)
+-- Cleanup: earlier versions (empty; never written to)
 -- ============================================================================
 DROP VIEW IF EXISTS metrics_summary;
 DROP VIEW IF EXISTS metrics_monthly;
@@ -55,15 +55,14 @@ CREATE TABLE IF NOT EXISTS post_signup_source_counts (
   PRIMARY KEY (month, kind, value)
 );
 
--- Only stops one account being counted twice. Holds no answer and no time.
-CREATE TABLE IF NOT EXISTS post_signup_source_counted (
-  user_id UUID PRIMARY KEY
-);
+-- "Already counted" lives on the account as a flag in its app metadata
+-- (auth.users.raw_app_meta_data -> post_source_counted), which only the server can set.
+-- It holds no answer, so no extra table is needed.
+DROP TABLE IF EXISTS post_signup_source_counted;
 
--- RLS on with no policies: the app can't read or write either table directly.
+-- RLS on with no policies: the app can't read or write the counts directly.
 -- The only way in is record_post_signup_source() below.
-ALTER TABLE post_signup_source_counts  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE post_signup_source_counted ENABLE ROW LEVEL SECURITY;
+ALTER TABLE post_signup_source_counts ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION record_post_signup_source(
   p_answer TEXT,
@@ -87,9 +86,11 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Count each account once.
-  INSERT INTO post_signup_source_counted (user_id) VALUES (uid)
-  ON CONFLICT DO NOTHING;
+  -- Count each account once: set the flag, and stop if it was already set.
+  UPDATE auth.users
+  SET raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"post_source_counted": true}'::jsonb
+  WHERE id = uid
+    AND NOT coalesce((raw_app_meta_data->>'post_source_counted')::boolean, false);
   IF NOT FOUND THEN
     RETURN;
   END IF;
