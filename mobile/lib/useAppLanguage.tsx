@@ -55,7 +55,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     lang,
     loaded,
     setLanguage,
-    T: { ...base, ...(extraTranslations[lang] || {}), ...(mediaTranslations[lang] || {}) },
+    T: { ...(extraTranslations.en || {}), ...(mediaTranslations.en || {}), ...base, ...(extraTranslations[lang] || {}), ...(mediaTranslations[lang] || {}) },
     LANGUAGE_LABELS,
   };
 
