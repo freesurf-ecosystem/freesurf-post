@@ -72,8 +72,51 @@ let currentView = "compose";
 // Onboarding (post-sign-in): terms/privacy acceptance + the two marketing
 // opt-ins. Anyone missing any of the three is asked again on their next login.
 const TERMS_VERSION = "2026.09.17";
+
+// ── Signup source (first-touch, aggregated) ──
+// On the first visit, remember the referring site's hostname and any ?ref= / utm_source,
+// so the signup can be counted by source. Hostnames only; no paths, no cross-site tracking.
+const FIRST_TOUCH_KEY = "fs_first_touch";
+(function captureFirstTouch() {
+  try {
+    if (localStorage.getItem(FIRST_TOUCH_KEY)) return;
+    const params = new URLSearchParams(location.search);
+    let referrer = "";
+    try { referrer = document.referrer ? new URL(document.referrer).hostname : ""; } catch {}
+    if (referrer === location.hostname) referrer = "";
+    localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify({
+      referrer,
+      ref: (params.get("ref") || params.get("utm_source") || "").slice(0, 64),
+      landing: location.pathname.slice(0, 200),
+    }));
+  } catch {}
+})();
+
+async function recordSignupSource() {
+  const answer = $("#onboarding-source")?.value || "";
+  let touch = {};
+  try { touch = JSON.parse(localStorage.getItem(FIRST_TOUCH_KEY) || "{}"); } catch {}
+  try {
+    const supabase = await initSupabase();
+    // Adds to monthly counts only; the server keeps no per-account answer.
+    const { error } = await supabase.rpc("record_signup_source", {
+      p_app: "post",
+      p_answer: answer || null,
+      p_referrer: touch.referrer || null,
+      p_ref: touch.ref || null,
+      p_landing: touch.landing || null,
+    });
+    if (error) console.warn("[post] signup source not saved:", error.message);
+    try { localStorage.removeItem(FIRST_TOUCH_KEY); } catch {}
+  } catch (e) {
+    console.warn("[post] signup source threw:", e?.message || e);
+  }
+}
 let onboarding = { terms: false, digest: false };
 let onboardingDismissed = false; // "Remind me later" — lets them in for this session
+let onboardingSourceDone = false; // "How did you find us?" answered or skipped this session
+let onboardingDigestStepDone = false; // digest page passed this session (new accounts)
+let pendingDigest = null; // new accounts: true/false = choice to save at terms, null = "remind me later"
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 let calSelected = null;
@@ -554,6 +597,9 @@ $("#btn-sign-out").addEventListener("click", async () => {
   session = null;
   onboarding = { terms: false, digest: false };
   onboardingDismissed = false;
+  onboardingSourceDone = false;
+  onboardingDigestStepDone = false;
+  pendingDigest = null;
   connectedProfiles = [];
   renderAuthUI();
   renderPlatformChips();
@@ -704,6 +750,9 @@ function needsOnboarding() {
 async function loadOnboardingState() {
   onboarding = { terms: false, digest: false };
   onboardingDismissed = false;
+  onboardingSourceDone = false;
+  onboardingDigestStepDone = false;
+  pendingDigest = null;
   if (!session?.user) return;
   try {
     const supabase = await initSupabase();
@@ -725,10 +774,22 @@ function renderOnboarding() {
   const termsDone = onboarding.terms;
   const errEl = $("#onboarding-error");
   if (errEl) { errEl.className = "feedback"; errEl.textContent = ""; }
-  $("#onboarding-title").textContent = termsDone ? "Almost there" : "Welcome to FreeSurf Post";
-  $("#onboarding-subtitle").textContent = termsDone ? "Step 2 of 2" : "Step 1 of 2";
-  $("#onboarding-step-1").classList.toggle("hidden", termsDone);
-  $("#onboarding-step-2").classList.toggle("hidden", !termsDone);
+  // New accounts: 1) how did you find us, 2) FeedFree Digest, 3) terms.
+  // Nothing is saved until the terms are accepted; the digest choice is held until then.
+  // Accounts that accepted terms earlier but never answered the digest see only the digest page.
+  let page;
+  if (termsDone) page = "digest";
+  else if (!onboardingSourceDone) page = "source";
+  else if (!onboardingDigestStepDone) page = "digest";
+  else page = "terms";
+  const stepNo = termsDone ? 0 : { source: 1, digest: 2, terms: 3 }[page];
+  $("#onboarding-title").textContent = page === "terms" ? "Almost there" : "Welcome to FreeSurf Post";
+  $("#onboarding-subtitle").textContent = stepNo ? `Step ${stepNo} of 3` : "One more thing";
+  $("#onboarding-step-source").classList.toggle("hidden", page !== "source");
+  $("#onboarding-step-2").classList.toggle("hidden", page !== "digest");
+  $("#onboarding-step-1").classList.toggle("hidden", page !== "terms");
+  const finishBtn = $("#btn-onboarding-finish");
+  if (finishBtn) { finishBtn.disabled = false; finishBtn.textContent = termsDone ? "Finish" : "Continue"; }
   const termsBox = $("#onboarding-terms");
   if (termsBox) termsBox.checked = false;
   const btn = $("#btn-onboarding-terms");
@@ -752,8 +813,19 @@ async function acceptTerms() {
   btn.textContent = "Please wait…";
   try {
     await recordConsent("terms", TERMS_VERSION);
+    recordSignupSource(); // best-effort, never blocks onboarding
     onboarding.terms = true;
-    renderOnboarding();
+    if (pendingDigest === null) {
+      onboardingDismissed = true; // "remind me later": ask again next session
+    } else {
+      try {
+        await saveDigestChoice(pendingDigest);
+      } catch (e) {
+        console.warn("[post] digest choice not saved:", e?.message || e);
+        onboardingDismissed = true;
+      }
+    }
+    renderAuthUI();
   } catch (e) {
     errEl.className = "feedback error visible";
     errEl.textContent = e?.message || "Could not save your agreement. Please try again.";
@@ -763,30 +835,39 @@ async function acceptTerms() {
   }
 }
 
+// Record the digest decision (accept or decline) so we don't ask again, and subscribe if yes.
+async function saveDigestChoice(wantsDigest) {
+  const email = (session.user.email || "").trim().toLowerCase();
+  await recordConsent("onboarding_digest", wantsDigest ? "accepted" : "declined");
+  if (wantsDigest && email) {
+    try {
+      const supabase = await initSupabase();
+      const { data, error } = await supabase.functions.invoke("feedfree-create-signup", {
+        body: { email, topics: [] },
+      });
+      if (error || data?.ok === false) console.warn("[post] FeedFree Digest signup failed");
+    } catch (e) {
+      console.warn("[post] FeedFree Digest signup threw:", e?.message || e);
+    }
+  }
+  onboarding.digest = true;
+}
+
 async function finishOnboarding() {
   const btn = $("#btn-onboarding-finish");
   const errEl = $("#onboarding-error");
   const wantsDigest = $("#onboarding-digest").checked;
-  const email = (session.user.email || "").trim().toLowerCase();
+  if (!onboarding.terms) {
+    // New account: hold the choice until the terms are accepted.
+    pendingDigest = wantsDigest;
+    onboardingDigestStepDone = true;
+    renderOnboarding();
+    return;
+  }
   btn.disabled = true;
   btn.textContent = "Please wait…";
   try {
-    // Record the decision (accept or decline) so we don't ask again.
-    await recordConsent("onboarding_digest", wantsDigest ? "accepted" : "declined");
-
-    if (wantsDigest && email) {
-      try {
-        const supabase = await initSupabase();
-        const { data, error } = await supabase.functions.invoke("feedfree-create-signup", {
-          body: { email, topics: [] },
-        });
-        if (error || data?.ok === false) console.warn("[post] FeedFree Digest signup failed");
-      } catch (e) {
-        console.warn("[post] FeedFree Digest signup threw:", e?.message || e);
-      }
-    }
-
-    onboarding.digest = true;
+    await saveDigestChoice(wantsDigest);
     renderAuthUI();
   } catch (e) {
     errEl.className = "feedback error visible";
@@ -800,9 +881,26 @@ $("#onboarding-terms")?.addEventListener("change", (e) => {
   const btn = $("#btn-onboarding-terms");
   if (btn) btn.disabled = !e.target.checked;
 });
+$("#btn-onboarding-source")?.addEventListener("click", () => {
+  onboardingSourceDone = true; // answer is saved alongside the terms acceptance
+  renderOnboarding();
+});
+$("#btn-onboarding-source-skip")?.addEventListener("click", () => {
+  const sel = $("#onboarding-source");
+  if (sel) sel.value = "";
+  onboardingSourceDone = true;
+  renderOnboarding();
+});
 $("#btn-onboarding-terms")?.addEventListener("click", acceptTerms);
 $("#btn-onboarding-finish")?.addEventListener("click", finishOnboarding);
 $("#btn-onboarding-later")?.addEventListener("click", () => {
+  if (!onboarding.terms) {
+    // New account: skip the digest for now and move on to the terms.
+    pendingDigest = null;
+    onboardingDigestStepDone = true;
+    renderOnboarding();
+    return;
+  }
   onboardingDismissed = true;
   renderAuthUI();
 });
@@ -1147,6 +1245,7 @@ for (const key of ["reel", "feed", "story"]) {
 
 // ── Music (TikTok + Instagram Reels) ──
 let musicSelection = { instagram: null, tiktok: null }; // { musicSoundId, title } | null
+let instagramMusicLoaded = false; // whether we've auto-suggested Instagram audio once
 
 function updateMusicPanel(platforms) {
   const panel = $("#music-panel");
@@ -1156,6 +1255,14 @@ function updateMusicPanel(platforms) {
   panel.classList.toggle("hidden", !hasTikTok && !hasInstagramReel);
   $("#music-tiktok-section")?.classList.toggle("hidden", !hasTikTok);
   $("#music-instagram-section")?.classList.toggle("hidden", !hasInstagramReel);
+
+  // Populate the Instagram list with trending suggestions the first time the
+  // Reel music section becomes visible, so users see options instead of an
+  // empty search box.
+  if (hasInstagramReel && !instagramMusicLoaded) {
+    instagramMusicLoaded = true;
+    loadInstagramMusicSuggestions();
+  }
 }
 
 function renderMusicSelection() {
@@ -1209,6 +1316,44 @@ async function searchInstagramMusic() {
   }
 }
 
+// Loads trending Instagram music + original sounds (no searchQuery) and renders
+// them as suggestions. Called automatically when the Reel music section first
+// shows, and again via the "Suggestions" button.
+async function loadInstagramMusicSuggestions() {
+  const list = $("#instagram-music-list");
+  if (!list) return;
+  const teamId = $("#post-team")?.value || "";
+  list.innerHTML = `<span style="font-size:0.78rem;color:var(--text-muted);">Loading suggestions…</span>`;
+  const qs = (audioType) => {
+    const p = new URLSearchParams({ audioType });
+    if (teamId) p.set("teamId", teamId);
+    return p.toString();
+  };
+  const fetchAudio = (audioType) =>
+    apiFetch(`/api/music/instagram?${qs(audioType)}`, {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    }).then((r) => r.json().catch(() => ({})));
+
+  try {
+    const [music, sounds] = await Promise.all([fetchAudio("music"), fetchAudio("original_sound")]);
+    const rows = [
+      ...(music.audio || []).slice(0, 8).map((a) => [a, "Music"]),
+      ...(sounds.audio || []).slice(0, 8).map((a) => [a, "Sound"]),
+    ];
+    if (!rows.length) {
+      list.innerHTML = `<span style="font-size:0.78rem;color:var(--text-muted);">No suggestions available — try a search, or confirm a Facebook account is connected.</span>`;
+      return;
+    }
+    list.innerHTML = rows.map(([a, tag]) => {
+      const title = a.title || a.display_artist || "Untitled";
+      const artist = a.display_artist && a.display_artist !== title ? ` · ${a.display_artist}` : "";
+      return `<button type="button" class="btn btn-ghost btn-xs" data-music-pick="instagram" data-music-id="${escapeHtml(a.audio_id)}" data-music-title="${escapeHtml(title)}" style="justify-content:flex-start;text-align:left;">${escapeHtml(title)}${escapeHtml(artist)}<span style="margin-left:auto;font-size:0.68rem;color:var(--text-muted);">${tag}</span></button>`;
+    }).join("");
+  } catch {
+    list.innerHTML = `<span style="font-size:0.78rem;color:var(--text-muted);">Couldn't load suggestions.</span>`;
+  }
+}
+
 async function loadTiktokMusic() {
   const list = $("#tiktok-music-list");
   if (!list) return;
@@ -1240,6 +1385,7 @@ async function loadTiktokMusic() {
 }
 
 $("#btn-instagram-music")?.addEventListener("click", searchInstagramMusic);
+$("#btn-instagram-music-suggest")?.addEventListener("click", loadInstagramMusicSuggestions);
 $("#instagram-music-query")?.addEventListener("keydown", (e) => { if (e.key === "Enter") searchInstagramMusic(); });
 $("#btn-tiktok-music")?.addEventListener("click", loadTiktokMusic);
 $("#btn-clear-music")?.addEventListener("click", clearMusic);
@@ -2295,6 +2441,24 @@ async function connectPlatform(key) {
     } catch (e) {
       alert(e?.message || "Could not connect Bluesky");
     }
+    return;
+  }
+
+  // Instagram Reels music / original sounds are only exposed by Meta through a
+  // Facebook Login connection (not Instagram Login). If the team has no
+  // Facebook account connected yet, surface that before starting Instagram.
+  if (key === "instagram" && !connectedProfiles.some((p) => p.platform === "facebook")) {
+    const choice = await choiceModal({
+      title: "Instagram works best with Facebook",
+      message: "Instagram Reels music and original sounds are only available through a Facebook Login connection, and your team has no Facebook account connected yet.\n\nConnect Facebook first, or continue with Instagram only (Reels music search will be unavailable).",
+      options: [
+        { label: "Connect Facebook first", variant: "primary", value: "facebook" },
+        { label: "Continue with Instagram only", variant: "ghost", value: "instagram" },
+        { label: "Cancel", variant: "ghost", value: "cancel" },
+      ],
+    });
+    if (!choice || choice === "cancel") return;
+    fetchConnectUrl(choice);
     return;
   }
 

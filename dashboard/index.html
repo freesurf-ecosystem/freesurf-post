@@ -296,18 +296,31 @@
             <div class="card-header">
               <div>
                 <h2 class="card-title" id="onboarding-title">Welcome to FreeSurf Post</h2>
-                <p class="card-subtitle" id="onboarding-subtitle">Step 1 of 2</p>
+                <p class="card-subtitle" id="onboarding-subtitle">Step 1 of 3</p>
               </div>
             </div>
             <div id="onboarding-error" class="feedback"></div>
 
-            <!-- Step 1: Terms & Privacy (blocking) -->
-            <div id="onboarding-step-1">
-              <label class="auth-checkbox">
-                <input type="checkbox" id="onboarding-terms" />
-                <span>I agree to the <a href="/terms/" target="_blank" rel="noopener">Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a></span>
-              </label>
-              <button class="btn btn-primary btn-full" id="btn-onboarding-terms" disabled>Accept &amp; continue</button>
+            <!-- Step 1: How did you find us? (optional) -->
+            <div id="onboarding-step-source" class="hidden">
+              <p class="onboarding-intro">Quick question before you start: how did you find FreeSurf Post? It helps us know where to spend our time.</p>
+              <div class="form-group">
+                <label class="form-label" for="onboarding-source">How did you find us?</label>
+                <select id="onboarding-source" class="form-select">
+                  <option value="">Choose one</option>
+                  <option value="google">Google</option>
+                  <option value="reddit">Reddit</option>
+                  <option value="youtube">YouTube</option>
+                  <option value="tiktok">TikTok</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="x">X</option>
+                  <option value="ai_assistant">AI assistant (ChatGPT, Claude, etc.)</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <button class="btn btn-primary btn-full" id="btn-onboarding-source">Continue</button>
+              <button class="btn btn-ghost btn-full" id="btn-onboarding-source-skip">Skip</button>
             </div>
 
             <!-- Step 2: FeedFree Digest -->
@@ -322,6 +335,15 @@
               </label>
               <button class="btn btn-primary btn-full" id="btn-onboarding-finish">Finish</button>
               <button class="btn btn-ghost btn-full" id="btn-onboarding-later">Remind me later</button>
+            </div>
+
+            <!-- Step 3: Terms & Privacy (blocking; saves everything) -->
+            <div id="onboarding-step-1">
+              <label class="auth-checkbox">
+                <input type="checkbox" id="onboarding-terms" />
+                <span>I agree to the <a href="/terms/" target="_blank" rel="noopener">Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a></span>
+              </label>
+              <button class="btn btn-primary btn-full" id="btn-onboarding-terms" disabled>Accept &amp; continue</button>
             </div>
           </div>
         </div>
@@ -487,9 +509,10 @@
                     <div id="tiktok-music-list" style="display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:160px;overflow:auto;"></div>
                   </div>
                   <div id="music-instagram-section" class="hidden" style="margin-bottom:8px;">
-                    <div style="display:flex;gap:6px;margin-top:2px;">
+                    <div style="display:flex;gap:6px;margin-top:2px;flex-wrap:wrap;align-items:center;">
                       <input type="text" id="instagram-music-query" class="form-input" placeholder="Search music or sounds" maxlength="100" autocomplete="off" style="max-width:200px;" />
                       <button type="button" class="btn btn-sm btn-secondary" id="btn-instagram-music">Search</button>
+                      <button type="button" class="btn btn-sm btn-ghost" id="btn-instagram-music-suggest">Suggestions</button>
                     </div>
                     <div id="instagram-music-list" style="display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:160px;overflow:auto;"></div>
                     <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">Instagram music works on Reels connected via Facebook Login.</div>
