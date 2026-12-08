@@ -84,6 +84,9 @@ const FIRST_TOUCH_KEY = "fs_first_touch";
     let referrer = "";
     try { referrer = document.referrer ? new URL(document.referrer).hostname : ""; } catch {}
     if (referrer === location.hostname) referrer = "";
+    // Returning from a sign-in page isn't where someone found us: don't record it.
+    const SIGN_IN_HOSTS = ["accounts.google.com", "appleid.apple.com", "auth.freesurf.tools"];
+    if (SIGN_IN_HOSTS.includes(referrer) || referrer.endsWith(".supabase.co")) return;
     localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify({
       referrer,
       ref: (params.get("ref") || params.get("utm_source") || "").slice(0, 64),
