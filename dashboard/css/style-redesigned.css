@@ -2691,9 +2691,13 @@ input:-webkit-autofill:focus {
 #onboarding-step-1 .auth-checkbox,
 #onboarding-step-2 .auth-checkbox { margin-bottom: 12px; }
 #btn-onboarding-terms,
-#btn-onboarding-finish,
-#btn-onboarding-source { margin-top: 6px; }
-#onboarding-step-source .form-group { margin-bottom: 12px; }
+#btn-onboarding-finish { margin-top: 6px; }
+.onboarding-source-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
 
 /* -- Homepage cat (curls up in the bottom corner) -- */
 cat-walker {

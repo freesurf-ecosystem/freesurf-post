@@ -880,9 +880,14 @@ $("#onboarding-terms")?.addEventListener("change", (e) => {
   const btn = $("#btn-onboarding-terms");
   if (btn) btn.disabled = !e.target.checked;
 });
-$("#btn-onboarding-source")?.addEventListener("click", () => {
-  onboardingSourceDone = true; // answer is saved alongside the terms acceptance
-  renderOnboarding();
+// Tapping an answer records it and moves on; it's saved alongside the terms acceptance.
+document.querySelectorAll("#onboarding-step-source [data-source]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const sel = $("#onboarding-source");
+    if (sel) sel.value = btn.dataset.source || "";
+    onboardingSourceDone = true;
+    renderOnboarding();
+  });
 });
 $("#btn-onboarding-source-skip")?.addEventListener("click", () => {
   const sel = $("#onboarding-source");

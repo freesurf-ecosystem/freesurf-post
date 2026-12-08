@@ -303,23 +303,19 @@
 
             <!-- Step 1: How did you find us? (optional) -->
             <div id="onboarding-step-source" class="hidden">
-              <p class="onboarding-intro">Quick question before you start: how did you find FreeSurf Post? It helps us know where to spend our time.</p>
-              <div class="form-group">
-                <label class="form-label" for="onboarding-source">How did you find us?</label>
-                <select id="onboarding-source" class="form-select">
-                  <option value="">Choose one</option>
-                  <option value="google">Google</option>
-                  <option value="reddit">Reddit</option>
-                  <option value="youtube">YouTube</option>
-                  <option value="tiktok">TikTok</option>
-                  <option value="instagram">Instagram</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="x">X</option>
-                  <option value="ai_assistant">AI assistant (ChatGPT, Claude, etc.)</option>
-                  <option value="other">Other</option>
-                </select>
+              <p class="onboarding-intro">Quick question before you start: how did you find FreeSurf Post?</p>
+              <input type="hidden" id="onboarding-source" value="" />
+              <div class="onboarding-source-options">
+                <button type="button" class="btn btn-secondary" data-source="google">Google</button>
+                <button type="button" class="btn btn-secondary" data-source="reddit">Reddit</button>
+                <button type="button" class="btn btn-secondary" data-source="youtube">YouTube</button>
+                <button type="button" class="btn btn-secondary" data-source="tiktok">TikTok</button>
+                <button type="button" class="btn btn-secondary" data-source="instagram">Instagram</button>
+                <button type="button" class="btn btn-secondary" data-source="linkedin">LinkedIn</button>
+                <button type="button" class="btn btn-secondary" data-source="x">X</button>
+                <button type="button" class="btn btn-secondary" data-source="ai_assistant">AI assistant</button>
+                <button type="button" class="btn btn-secondary" data-source="other">Other</button>
               </div>
-              <button class="btn btn-primary btn-full" id="btn-onboarding-source">Continue</button>
               <button class="btn btn-ghost btn-full" id="btn-onboarding-source-skip">Skip</button>
             </div>
 
