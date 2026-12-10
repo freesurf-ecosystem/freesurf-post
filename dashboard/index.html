@@ -1134,7 +1134,9 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
       return;
     }
     const [shown, rest] = parts[seg];
-    shown.after(cur); // cursor follows the typed letters
+    // Move the cursor once per line (re-inserting it restarts the blink animation);
+    // it still follows the letters since they're typed into the span just before it.
+    if (idx === 0) shown.after(cur);
     const text = targets[seg][1];
     let ch = '';
     if (idx < text.length) {
