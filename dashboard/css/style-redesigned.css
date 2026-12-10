@@ -2690,8 +2690,14 @@ input:-webkit-autofill:focus {
 .onboarding-newsletter-title { font-size: 1.05rem; margin: 4px 0 8px; }
 #onboarding-step-1 .auth-checkbox,
 #onboarding-step-2 .auth-checkbox { margin-bottom: 12px; }
-#btn-onboarding-terms,
-#btn-onboarding-finish { margin-top: 6px; }
+#btn-onboarding-terms { margin-top: 6px; }
+.onboarding-digest-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.onboarding-digest-actions .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .onboarding-source-options {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

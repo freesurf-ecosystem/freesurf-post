@@ -791,7 +791,10 @@ function renderOnboarding() {
   $("#onboarding-step-2").classList.toggle("hidden", page !== "digest");
   $("#onboarding-step-1").classList.toggle("hidden", page !== "terms");
   const finishBtn = $("#btn-onboarding-finish");
-  if (finishBtn) { finishBtn.disabled = false; finishBtn.textContent = termsDone ? "Finish" : "Continue"; }
+  if (finishBtn) {
+    finishBtn.disabled = !$("#onboarding-digest")?.checked;
+    finishBtn.textContent = "Subscribe and continue";
+  }
   const termsBox = $("#onboarding-terms");
   if (termsBox) termsBox.checked = false;
   const btn = $("#btn-onboarding-terms");
@@ -874,11 +877,15 @@ async function finishOnboarding() {
   } catch (e) {
     errEl.className = "feedback error visible";
     errEl.textContent = e?.message || "Could not save your preferences. Please try again.";
-    btn.disabled = false;
-    btn.textContent = "Finish";
+    btn.disabled = !$("#onboarding-digest").checked;
+    btn.textContent = "Subscribe and continue";
   }
 }
 
+$("#onboarding-digest")?.addEventListener("change", (e) => {
+  const btn = $("#btn-onboarding-finish");
+  if (btn) btn.disabled = !e.target.checked;
+});
 $("#onboarding-terms")?.addEventListener("change", (e) => {
   const btn = $("#btn-onboarding-terms");
   if (btn) btn.disabled = !e.target.checked;

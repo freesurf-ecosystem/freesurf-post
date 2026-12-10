@@ -303,17 +303,17 @@
 
             <!-- Step 1: How did you find us? (optional) -->
             <div id="onboarding-step-source" class="hidden">
-              <p class="onboarding-intro">Quick question before you start: how did you find FreeSurf Post?</p>
+              <p class="onboarding-intro">Quick question: how did you find FreeSurf Post?</p>
               <input type="hidden" id="onboarding-source" value="" />
               <div class="onboarding-source-options">
                 <button type="button" class="btn btn-secondary" data-source="google">Google</button>
+                <button type="button" class="btn btn-secondary" data-source="ai_assistant">AI assistant</button>
                 <button type="button" class="btn btn-secondary" data-source="reddit">Reddit</button>
                 <button type="button" class="btn btn-secondary" data-source="youtube">YouTube</button>
                 <button type="button" class="btn btn-secondary" data-source="tiktok">TikTok</button>
                 <button type="button" class="btn btn-secondary" data-source="instagram">Instagram</button>
                 <button type="button" class="btn btn-secondary" data-source="linkedin">LinkedIn</button>
                 <button type="button" class="btn btn-secondary" data-source="x">X</button>
-                <button type="button" class="btn btn-secondary" data-source="ai_assistant">AI assistant</button>
                 <button type="button" class="btn btn-secondary" data-source="other">Other</button>
               </div>
               <button class="btn btn-ghost btn-full" id="btn-onboarding-source-skip">Skip</button>
@@ -329,8 +329,10 @@
                   <span class="auth-checkbox-main">Subscribe to the <a href="https://feedfree.tech" target="_blank" rel="noopener">FeedFree Digest</a></span>
                 </span>
               </label>
-              <button class="btn btn-primary btn-full" id="btn-onboarding-finish">Finish</button>
-              <button class="btn btn-ghost btn-full" id="btn-onboarding-later">Remind me later</button>
+              <div class="onboarding-digest-actions">
+                <button type="button" class="btn btn-secondary" id="btn-onboarding-finish" disabled>Subscribe and continue</button>
+                <button type="button" class="btn btn-secondary" id="btn-onboarding-later">No thanks for now</button>
+              </div>
             </div>
 
             <!-- Step 3: Terms & Privacy (blocking; saves everything) -->
