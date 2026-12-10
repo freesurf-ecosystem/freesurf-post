@@ -1112,6 +1112,18 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
     [document.getElementById("hero-tagline3"), "for contractors, small businesses and everyday people"],
     [subline, "Web app, mobile app (on Google Play, Apple coming soon) and API included"],
   ];
+  // Lay out every line at full size up front (untyped text invisible) so the
+  // hero never grows and the buttons below it don't move while typing.
+  const parts = targets.map(([el, text]) => {
+    const shown = document.createElement("span");
+    const rest = document.createElement("span");
+    rest.style.visibility = "hidden";
+    rest.textContent = text;
+    el.textContent = "";
+    el.append(shown, rest);
+    return [shown, rest];
+  });
+  subline.style.display = 'block';
   let seg = 0, idx = 0;
 
   function type() {
@@ -1120,14 +1132,14 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
       subline.appendChild(cur);
       return;
     }
-    const el = targets[seg][0];
+    const [shown, rest] = parts[seg];
     const text = targets[seg][1];
-    if (el === subline) el.style.display = 'block';
     let ch = '';
     if (idx < text.length) {
       ch = text[idx];
-      el.textContent += ch;
       idx++;
+      shown.textContent = text.slice(0, idx);
+      rest.textContent = text.slice(idx);
     } else {
       if (seg === 0) cur.remove();
       seg++;
