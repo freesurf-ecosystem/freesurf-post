@@ -650,6 +650,8 @@ html:not([data-reviewer="true"]) .reviewer-only {
   font-weight: 400;
   color: var(--brand);
 }
+/* While typing, the cursor takes no width so the pre-laid-out text never shifts. */
+.hero-cursor.is-typing { display: inline-block; width: 0; overflow: visible; }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 
 .hero-brand-name {
