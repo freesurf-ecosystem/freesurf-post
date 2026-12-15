@@ -118,6 +118,7 @@ let onboarding = { terms: false, digest: false };
 let onboardingDismissed = false; // "Remind me later" — lets them in for this session
 let onboardingSourceDone = false; // "How did you find us?" answered or skipped this session
 let onboardingDigestStepDone = false; // digest page passed this session (new accounts)
+let pendingEcosystem = false; // new accounts: ecosystem updates choice, saved at terms
 let pendingDigest = null; // new accounts: true/false = choice to save at terms, null = "remind me later"
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
@@ -792,7 +793,7 @@ function renderOnboarding() {
   $("#onboarding-step-1").classList.toggle("hidden", page !== "terms");
   const finishBtn = $("#btn-onboarding-finish");
   if (finishBtn) {
-    finishBtn.disabled = !$("#onboarding-digest")?.checked;
+    finishBtn.disabled = !anyOnboardingOptIn();
     finishBtn.textContent = "Subscribe and continue";
   }
   const termsBox = $("#onboarding-terms");
@@ -824,7 +825,7 @@ async function acceptTerms() {
       onboardingDismissed = true; // "remind me later": ask again next session
     } else {
       try {
-        await saveDigestChoice(pendingDigest);
+        await saveDigestChoice(pendingDigest, pendingEcosystem);
       } catch (e) {
         console.warn("[post] digest choice not saved:", e?.message || e);
         onboardingDismissed = true;
@@ -840,10 +841,31 @@ async function acceptTerms() {
   }
 }
 
+// Either opt-in on the newsletter step enables "Subscribe and continue".
+function anyOnboardingOptIn() {
+  return Boolean($("#onboarding-digest")?.checked || $("#onboarding-ecosystem")?.checked);
+}
+
+// FreeSurf ecosystem updates: the shared single-opt-in list kept by the main
+// site (same list the contractor signup uses). Best-effort.
+async function subscribeEcosystemUpdates(email) {
+  try {
+    const res = await fetch("https://free.surf/api/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, lists: ["ecosystem_updates"], source: "post_onboarding" }),
+    });
+    if (!res.ok) console.warn("[post] ecosystem updates signup failed:", res.status);
+  } catch (e) {
+    console.warn("[post] ecosystem updates signup threw:", e?.message || e);
+  }
+}
+
 // Record the digest decision (accept or decline) so we don't ask again, and subscribe if yes.
-async function saveDigestChoice(wantsDigest) {
+async function saveDigestChoice(wantsDigest, wantsEcosystem = false) {
   const email = (session.user.email || "").trim().toLowerCase();
   await recordConsent("onboarding_digest", wantsDigest ? "accepted" : "declined");
+  if (wantsEcosystem && email) await subscribeEcosystemUpdates(email);
   if (wantsDigest && email) {
     try {
       const supabase = await initSupabase();
@@ -862,9 +884,11 @@ async function finishOnboarding() {
   const btn = $("#btn-onboarding-finish");
   const errEl = $("#onboarding-error");
   const wantsDigest = $("#onboarding-digest").checked;
+  const wantsEcosystem = Boolean($("#onboarding-ecosystem")?.checked);
   if (!onboarding.terms) {
     // New account: hold the choice until the terms are accepted.
     pendingDigest = wantsDigest;
+    pendingEcosystem = wantsEcosystem;
     onboardingDigestStepDone = true;
     renderOnboarding();
     return;
@@ -872,19 +896,21 @@ async function finishOnboarding() {
   btn.disabled = true;
   btn.textContent = "Please wait…";
   try {
-    await saveDigestChoice(wantsDigest);
+    await saveDigestChoice(wantsDigest, wantsEcosystem);
     renderAuthUI();
   } catch (e) {
     errEl.className = "feedback error visible";
     errEl.textContent = e?.message || "Could not save your preferences. Please try again.";
-    btn.disabled = !$("#onboarding-digest").checked;
+    btn.disabled = !anyOnboardingOptIn();
     btn.textContent = "Subscribe and continue";
   }
 }
 
-$("#onboarding-digest")?.addEventListener("change", (e) => {
-  const btn = $("#btn-onboarding-finish");
-  if (btn) btn.disabled = !e.target.checked;
+["#onboarding-digest", "#onboarding-ecosystem"].forEach((sel) => {
+  $(sel)?.addEventListener("change", () => {
+    const btn = $("#btn-onboarding-finish");
+    if (btn) btn.disabled = !anyOnboardingOptIn();
+  });
 });
 $("#onboarding-terms")?.addEventListener("change", (e) => {
   const btn = $("#btn-onboarding-terms");
@@ -911,6 +937,7 @@ $("#btn-onboarding-later")?.addEventListener("click", () => {
   if (!onboarding.terms) {
     // New account: skip the digest for now and move on to the terms.
     pendingDigest = null;
+    pendingEcosystem = false;
     onboardingDigestStepDone = true;
     renderOnboarding();
     return;
