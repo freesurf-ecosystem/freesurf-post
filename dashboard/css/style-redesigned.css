@@ -613,7 +613,7 @@ html:not([data-reviewer="true"]) .reviewer-only {
 }
 
 .hero-content {
-  max-width: 880px;
+  max-width: 620px;
   margin: 0 auto;
   padding: 48px 40px;
   background: var(--surface);
@@ -2322,7 +2322,7 @@ html:not([data-reviewer="true"]) .reviewer-only {
 }
 
 .freesurf-footer-inner {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   display: flex;
   justify-content: space-between;
@@ -2330,7 +2330,7 @@ html:not([data-reviewer="true"]) .reviewer-only {
   flex-wrap: wrap;
 }
 
-.freesurf-footer-brand { max-width: 260px; }
+.freesurf-footer-brand { flex: 0 1 380px; min-width: 240px; }
 
 .freesurf-footer-logo {
   display: inline-flex;
@@ -2352,7 +2352,7 @@ html:not([data-reviewer="true"]) .reviewer-only {
 
 .freesurf-footer-links {
   display: flex;
-  gap: 56px;
+  gap: 40px;
   flex-wrap: wrap;
 }
 
@@ -2412,6 +2412,7 @@ html:not([data-reviewer="true"]) .reviewer-only {
 
 @media (max-width: 640px) {
   .freesurf-footer-inner { flex-direction: column; gap: 24px; }
+  .freesurf-footer-brand { flex: none; min-width: 0; }
   .freesurf-footer-bottom { flex-direction: column; text-align: center; }
 }
 

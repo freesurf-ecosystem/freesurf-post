@@ -21,7 +21,7 @@ const SRC = path.join(here, "comparisons");
 const OUT = path.join(here, "..", "dashboard", "landing", "comparisons");
 const BASE = "https://free.surf/post/comparisons";
 const HUB = "https://free.surf/post/resources/";
-const CSS_V = "20261217a";
+const CSS_V = "20261217b";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
