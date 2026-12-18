@@ -1,0 +1,83 @@
+<!--{"title": "A Free Buffer Alternative, and What the Per-Channel Bill Really Costs", "description": "Buffer charges per connected channel. We worked out what 3, 5, 8 and 10 channels cost on Buffer's current plans, where its free plan runs out, and when FreeSurf Post is the better fit.", "published": "2026-12-17", "updated": "2026-12-17"}-->
+<p class="post-kicker">Buffer vs FreeSurf Post</p>
+<h1>A free Buffer alternative, and what the per-channel bill really costs</h1>
+<p class="post-deck">Buffer is one of the nicest schedulers around. The catch is the way it counts: every social account you connect is a separate line on the bill. Here's that maths worked out, plus an honest list of what you'd give up by switching to FreeSurf Post.</p>
+<p class="post-meta">Published December 17, 2026. Buffer's prices were checked on buffer.com/pricing that day.</p>
+
+<div class="post-body">
+<p>Picture a small landscaping company. It has a Facebook page because its older customers are there, an Instagram account for before-and-after photos, a YouTube channel with a few how-to clips, a LinkedIn page for commercial contracts, and an X account it mostly uses to answer questions. That's five channels, and nobody in the business would call it a big social media operation. It's just the normal footprint of a business in 2026.</p>
+<p>In Buffer, those five accounts are five channels, and five channels is where Buffer's pricing model starts to matter.</p>
+
+<h2>How Buffer counts</h2>
+<p>Buffer doesn't price by user or by brand. It prices by <em>channel</em>, and a channel is one connected social account. A Facebook page is a channel. So is an Instagram profile. If you run two Instagram accounts, that's two channels.</p>
+<p>There are three plans:</p>
+<ul>
+<li><strong>Free.</strong> Up to 3 channels, 10 scheduled posts per channel at any one time, one user, 100 saved ideas, and 30 days of analytics history. It also includes Buffer's community inbox and API access (1,000 requests per channel per month, capped at 3,000).</li>
+<li><strong>Essentials.</strong> $5 per channel per month when you pay yearly ($60 per channel per year). Scheduled posts become unlimited, analytics history goes to two years, and you get Buffer's AI Assistant, a hashtag manager and first-comment scheduling. Still one user.</li>
+<li><strong>Team.</strong> $10 per channel per month on yearly billing ($120 per channel per year). Everything in Essentials, plus unlimited team members, access levels and content approval workflows.</li>
+</ul>
+<p>Buffer's FAQ describes yearly billing as a 20% discount, so paying month to month costs more than the figures above. Both paid plans come with a 14-day free trial.</p>
+
+<h2>The bill, channel by channel</h2>
+<p>Because the price scales with channels, the useful question isn't "how much is Buffer?" but "how much is Buffer for <em>my</em> accounts?" Here it is at the yearly rate:</p>
+<figure>
+<div class="table-wrap">
+<table class="compare-table">
+<thead><tr><th>Connected channels</th><th>Buffer Essentials</th><th>Buffer Team</th><th>FreeSurf Post</th></tr></thead>
+<tbody>
+<tr><td>3</td><td>$15/mo ($180/yr)</td><td>$30/mo ($360/yr)</td><td>$0</td></tr>
+<tr><td>5</td><td>$25/mo ($300/yr)</td><td>$50/mo ($600/yr)</td><td>$0</td></tr>
+<tr><td>8</td><td>$40/mo ($480/yr)</td><td>$80/mo ($960/yr)</td><td>$0</td></tr>
+<tr><td>10</td><td>$50/mo ($600/yr)</td><td>$100/mo ($1,200/yr)</td><td>$0</td></tr>
+</tbody>
+</table>
+</div>
+<figcaption>Buffer at its yearly-billing rate of $5 (Essentials) or $10 (Team) per channel per month. FreeSurf Post has one metered cost, on X; see below.</figcaption>
+</figure>
+<p>Our landscaper with five channels would pay $300 a year for Essentials. If the owner wanted their office manager to approve posts before they go out, that means Team, which is $600 a year. None of this is outrageous for what Buffer delivers. But it is a recurring cost that grows every time you add a platform, and for a lot of small businesses that's the reason to look elsewhere.</p>
+
+<h2>Where the free plan runs out</h2>
+<p>Buffer's free plan is better than most competitors' free tiers, and if three channels cover everything you do, it may be all you need. Two limits tend to push people off it.</p>
+<p>The first is the channel cap. Three channels sounds like plenty until you list your accounts. Facebook, Instagram and LinkedIn already use it up, and then TikTok or YouTube has nowhere to go.</p>
+<p>The second is the queue. Ten scheduled posts per channel <em>at a time</em> means you can't batch a month of content in one sitting. If you post daily, your queue for each account covers about a week and a half, so you're back in the app topping it up. People who like to sit down on a Sunday and schedule the whole month hit this wall fast.</p>
+
+<h2>What FreeSurf Post does differently</h2>
+<p>FreeSurf Post doesn't charge per channel, per user or per month. You connect your accounts and post. It covers Bluesky, X, LinkedIn, Facebook, Instagram, Threads, TikTok and YouTube from one composer, with scheduling, a calendar view, drafts, saved text and hashtags, first comments, and basic analytics (per-post engagement plus impressions, likes, comments and shares over 7, 30 or 90 days).</p>
+<p>There is one metered cost, and it comes from X, not from us. X charges developers for every post made through its API: $0.015 for a plain post and $0.20 for a post that contains a link. FreeSurf Post passes that through at cost from prepaid credits. Pulling engagement numbers for an X post costs $0.005, and you can switch X off in bulk refreshes. If you top up on the web, the card processor's fee comes out of the amount you add. Nothing on the other networks is metered.</p>
+<p>FreeSurf Post is also open source under the MIT licence, and every account gets API keys. So if you have a website or a little automation that should post on its own, it can call <code>/api/post</code> or <code>/api/schedule</code> directly. To be fair, Buffer offers an API on every plan too, with request limits that rise with the tier. Having an API isn't what sets us apart here. Not metering it per channel is.</p>
+
+<h2>What you'd give up</h2>
+<p>This is the part comparison pages usually skip. Buffer has been building since 2010, and in several areas it's simply further along.</p>
+<ul>
+<li><strong>Community inbox.</strong> Buffer lets you read and answer comments from every connected account in one place, even on the free plan. In FreeSurf Post a comments inbox is on the way but isn't available yet, so you still answer comments in each app.</li>
+<li><strong>Approvals and team permissions.</strong> Buffer Team gives you access levels and an approval step. FreeSurf Post has "teams", but they keep groups of accounts separate (your own and a client's, say). They don't give different people different permissions.</li>
+<li><strong>AI writing help.</strong> Buffer's AI Assistant comes with Essentials. FreeSurf Post has no built-in AI writing tool.</li>
+<li><strong>Analytics depth.</strong> Two years of history and Buffer's reports go well beyond our engagement view.</li>
+<li><strong>Mobile.</strong> Buffer has iOS and Android apps. FreeSurf Post has a live Android app, but iOS is still in progress.</li>
+<li><strong>Platform list.</strong> Buffer connects to a few networks we don't yet offer in the main composer, such as Mastodon and Google Business.</li>
+</ul>
+<p>If two or more of those are central to how you work, especially the inbox or approvals, Buffer is worth the money and you should probably stay.</p>
+
+<h2>Who should switch, and who shouldn't</h2>
+<p>Switching makes the most sense for one person or a small business that writes its own posts, publishes to four or more networks, and mainly wants posts to go out on time without thinking about the bill. It also suits developers and tinkerers who want to publish from their own code without watching channel counts.</p>
+<p>It makes the least sense for an agency or marketing team that relies on approvals, a shared inbox and client reporting. That's Buffer Team's home ground, and we're not trying to compete there yet.</p>
+<p>There's a middle path too. Some people keep Buffer's free plan for the three channels where they want the inbox and analytics, and use FreeSurf Post for the rest. That works fine. Just don't schedule the same post in both tools, or it will go out twice.</p>
+
+<h2>Moving over without losing a week of posts</h2>
+<p>Since Buffer's queue holds your upcoming posts, the cleanest switch goes like this:</p>
+<ol>
+<li>Sign up for FreeSurf Post and connect your accounts. Connecting doesn't disconnect them from Buffer, because each platform lets several apps post on your behalf.</li>
+<li>Let Buffer's current queue run out, or copy the upcoming posts across one at a time. Your saved hashtags and recurring captions can go into FreeSurf Post's saved text.</li>
+<li>Once nothing is left in Buffer's queue, disconnect the channels in Buffer. That keeps you from being billed for them at the next renewal.</li>
+<li>If you post to X, add a few dollars of credit. At $0.015 a post, $5 covers more than 300 plain posts.</li>
+</ol>
+<p>That's the whole migration. You don't need to export anything, and your followers won't notice a thing.</p>
+
+<div class="post-cta">
+<h2>Try it on your own accounts</h2>
+<p>Connect the channels you'd otherwise pay Buffer for and schedule your next week.</p>
+<a href="https://post.free.surf/#auth">Open FreeSurf Post</a>
+</div>
+
+<p class="post-ai-note">Drafted with AI and checked by the FreeSurf team. Spotted something out of date? Email support@freesurf.tools.</p>
+</div>
