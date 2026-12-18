@@ -404,17 +404,21 @@ async function handleFreeSurfPost(request: Request, env: Env, url: URL): Promise
   if (url.pathname === "/post/") {
     return Response.redirect(`https://${FREE_SURF_HOST}/post${url.search}`, 301);
   }
-  // Articles: free.surf/post/comparisons/ and /post/comparisons/<slug>/, from
-  // dashboard/landing/comparisons/ (never served on the app hosts; see /landing below).
+  // Articles: free.surf/post/resources/ (the hub) and /post/comparisons/<slug>/,
+  // from dashboard/landing/ (never served on the app hosts; see /landing below).
+  // There's no comparisons index: /post/comparisons goes to the hub.
+  if (/^\/post\/comparisons\/?$/.test(url.pathname)) {
+    return Response.redirect(`https://${FREE_SURF_HOST}/post/resources/#comparisons`, 301);
+  }
   // Redirect the no-slash form ourselves: Workers Assets would otherwise send
   // the browser to its internal /landing/... path.
-  const article = url.pathname.match(/^\/post\/comparisons(\/[a-z0-9-]+)?(\/?)$/);
+  const article = url.pathname.match(/^\/post\/(resources|comparisons\/[a-z0-9-]+)(\/?)$/);
   if (article && !article[2]) {
     return Response.redirect(`https://${FREE_SURF_HOST}${url.pathname}/${url.search}`, 301);
   }
   const assetUrl = new URL(url);
   if (article) {
-    assetUrl.pathname = `/landing/comparisons${article[1] || ""}/`;
+    assetUrl.pathname = `/landing/${article[1]}/`;
     const res = await env.ASSETS.fetch(new Request(assetUrl, request));
     return res.status === 404 || res.status >= 300 && res.status < 400 ? notFound() : res;
   }

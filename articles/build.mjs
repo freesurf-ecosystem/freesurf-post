@@ -2,7 +2,7 @@
 // Builds the free.surf/post/comparisons articles.
 //
 //   articles/comparisons/<slug>.html  →  dashboard/landing/comparisons/<slug>/index.html
-//   articles/comparisons/_index.html  →  dashboard/landing/comparisons/index.html
+//   articles/resources.html           →  dashboard/landing/resources/index.html (the hub)
 //
 // Each source file starts with a JSON comment:
 //   <!--{"title": "...", "description": "...", "published": "2026-12-17", "updated": "2026-12-17"}-->
@@ -20,6 +20,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(here, "comparisons");
 const OUT = path.join(here, "..", "dashboard", "landing", "comparisons");
 const BASE = "https://free.surf/post/comparisons";
+const HUB = "https://free.surf/post/resources/";
 const CSS_V = "20261217a";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -47,7 +48,7 @@ function page({ meta, body, url, isIndex }) {
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "FreeSurf", item: "https://free.surf/" },
       { "@type": "ListItem", position: 2, name: "Post", item: "https://free.surf/post" },
-      { "@type": "ListItem", position: 3, name: "Comparisons", item: `${BASE}/` },
+      { "@type": "ListItem", position: 3, name: "Resources", item: HUB },
       ...(isIndex ? [] : [{ "@type": "ListItem", position: 4, name: meta.title, item: url }]),
     ],
   };
@@ -127,13 +128,13 @@ function page({ meta, body, url, isIndex }) {
             <a href="https://free.surf/reader"><strong>Reader</strong><span>Listen to any text read aloud</span></a>
           </div>
         </details>
-        <a class="marketing-link" href="/post/comparisons/">Comparisons</a>
+        <a class="marketing-link" href="/post/resources/">Resources</a>
         <a class="marketing-link marketing-cta" href="https://post.free.surf/#auth">Sign in / Sign up</a>
       </nav>
     </header>
 
     <div class="article-wrap">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="/post">FreeSurf Post</a>${isIndex ? " / Comparisons" : ` / <a href="/post/comparisons/">Comparisons</a>`}</nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/post">FreeSurf Post</a>${isIndex ? " / Resources" : ` / <a href="/post/resources/">Resources</a>`}</nav>
       <article class="post">
 ${body.trim()}
       </article>
@@ -149,7 +150,7 @@ ${body.trim()}
       <div class="freesurf-footer-links">
         <div class="freesurf-footer-col">
           <span class="freesurf-footer-heading">Resources</span>
-          <a href="https://free.surf/post/comparisons/">Comparisons</a>
+          <a href="https://free.surf/post/resources/">Comparisons and guides</a>
           <a href="https://post.free.surf/llms.txt" title="Machine-readable information for LLMs">LLMs.txt</a>
         </div>
         <div class="freesurf-footer-col">
@@ -208,14 +209,15 @@ function read(file) {
 
 const words = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
 
+const sources = fs.readdirSync(SRC).filter((n) => n.endsWith(".html")).sort()
+  .map((n) => ({ file: path.join(SRC, n), slug: n.replace(/\.html$/, ""), isIndex: false }));
+sources.push({ file: path.join(here, "resources.html"), slug: null, isIndex: true });
+
 const built = [];
-for (const name of fs.readdirSync(SRC).sort()) {
-  if (!name.endsWith(".html")) continue;
-  const isIndex = name === "_index.html";
-  const slug = name.replace(/\.html$/, "");
-  const { meta, body } = read(path.join(SRC, name));
-  const url = isIndex ? `${BASE}/` : `${BASE}/${slug}/`;
-  const dir = isIndex ? OUT : path.join(OUT, slug);
+for (const { file, slug, isIndex } of sources) {
+  const { meta, body } = read(file);
+  const url = isIndex ? HUB : `${BASE}/${slug}/`;
+  const dir = isIndex ? path.join(OUT, "..", "resources") : path.join(OUT, slug);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "index.html"), page({ meta, body, url, isIndex }));
   const n = words(body);

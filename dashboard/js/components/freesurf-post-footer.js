@@ -8,7 +8,7 @@ const FOOTER_TEMPLATE = `
       <div class="freesurf-footer-links">
         <div class="freesurf-footer-col">
           <span class="freesurf-footer-heading">Resources</span>
-          <a href="https://post.free.surf/resources/#comparisons">Comparisons</a>
+          <a href="https://free.surf/post/resources/">Comparisons</a>
           <a href="https://post.free.surf/llms.txt" title="Machine-readable information for LLMs">LLMs.txt</a>
         </div>
         <div class="freesurf-footer-col">
