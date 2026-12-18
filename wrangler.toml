@@ -9,13 +9,11 @@ compatibility_date = "2024-12-01"
 routes = [
   { pattern = "post.freesurf.tools", custom_domain = true },
   { pattern = "post.free.surf", custom_domain = true },
-  # free.surf/post landing page only (handleFreeSurfPost in src/index.ts)
-  # "post*" (not "post") so free.surf/post?utm_source=... matches too; a route
-  # without a wildcard only matches the bare URL. Paths like /posts get a 404.
-  { pattern = "free.surf/post*", zone_name = "free.surf" },
+  # No free.surf routes: free.surf/post (landing, resources, comparisons, llms.txt)
+  # is served by freesurf-hire. This worker is the app (post.free.surf) and API.
 ]
 
-# Static dashboard (landing + compose UI) served from ./dashboard
+# Static dashboard (compose UI) served from ./dashboard
 [assets]
 directory = "./dashboard"
 binding = "ASSETS"
