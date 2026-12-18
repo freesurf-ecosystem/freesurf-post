@@ -14,9 +14,9 @@ const NAV_TEMPLATE = `
           <svg class="marketing-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="marketing-dropdown" id="nav-resources">
-          <a href="https://free.surf/post/resources/">All resources</a>
-          <a href="https://free.surf/post/resources/#comparisons">Comparisons</a>
-          <a href="https://free.surf/post/resources/#social-media-apis">Social Media APIs</a>
+          <a href="https://free.surf/post/resources">All resources</a>
+          <a href="https://free.surf/post/resources#comparisons">Comparisons</a>
+          <a href="https://free.surf/post/resources#social-media-apis">Social Media APIs</a>
           <a href="https://free.surf/post/llms.txt">LLMs.txt</a>
         </div>
       </div>

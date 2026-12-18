@@ -394,21 +394,10 @@ const WEB_APP_URL = "https://post.free.surf";
 // API and OAuth callbacks stay on post.free.surf / post.freesurf.tools. Routes on
 // the free.surf zone: free.surf/post and free.surf/post/*.
 const FREE_SURF_HOST = "free.surf";
-// What the landing page loads from this worker, plus llms.txt (the API reference);
-// everything else under /post/ is 404 unless handled below.
-const FREE_SURF_ASSET = /^\/post(\/css\/[a-z0-9._-]+\.css|\/favicon\.svg|\/llms\.txt)$/;
-
-async function movedToFreeSurf(url: URL, env: Env): Promise<string | null> {
-  const p = url.pathname;
-  if (p === "/resources" || p === "/resources/") return `https://${FREE_SURF_HOST}/post/resources/`;
-  if (p === "/llms.txt") return `https://${FREE_SURF_HOST}/post/llms.txt`;
-  const m = p.match(/^\/comparisons\/([a-z0-9-]+)\/?$/);
-  if (m && env.ASSETS) {
-    const res = await env.ASSETS.fetch(new Request(`https://${url.host}/landing/comparisons/${m[1]}/`, { method: "HEAD" }));
-    if (res.ok) return `https://${FREE_SURF_HOST}/post/comparisons/${m[1]}/`;
-  }
-  return null;
-}
+// What the landing page loads from this worker; everything else under /post/ is 404.
+// The reading pages (/post/resources, /post/comparisons/*, /post/llms.txt) are in
+// freesurf-hire, whose more specific free.surf routes win over this one.
+const FREE_SURF_ASSET = /^\/post(\/css\/[a-z0-9._-]+\.css|\/favicon\.svg)$/;
 
 async function handleFreeSurfPost(request: Request, env: Env, url: URL): Promise<Response> {
   const notFound = () => new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
@@ -417,24 +406,7 @@ async function handleFreeSurfPost(request: Request, env: Env, url: URL): Promise
   if (url.pathname === "/post/") {
     return Response.redirect(`https://${FREE_SURF_HOST}/post${url.search}`, 301);
   }
-  // Articles: free.surf/post/resources/ (the hub) and /post/comparisons/<slug>/,
-  // from dashboard/landing/ (never served on the app hosts; see /landing below).
-  // There's no comparisons index: /post/comparisons goes to the hub.
-  if (/^\/post\/comparisons\/?$/.test(url.pathname)) {
-    return Response.redirect(`https://${FREE_SURF_HOST}/post/resources/#comparisons`, 301);
-  }
-  // Redirect the no-slash form ourselves: Workers Assets would otherwise send
-  // the browser to its internal /landing/... path.
-  const article = url.pathname.match(/^\/post\/(resources|comparisons\/[a-z0-9-]+)(\/?)$/);
-  if (article && !article[2]) {
-    return Response.redirect(`https://${FREE_SURF_HOST}${url.pathname}/${url.search}`, 301);
-  }
   const assetUrl = new URL(url);
-  if (article) {
-    assetUrl.pathname = `/landing/${article[1]}/`;
-    const res = await env.ASSETS.fetch(new Request(assetUrl, request));
-    return res.status === 404 || res.status >= 300 && res.status < 400 ? notFound() : res;
-  }
   if (url.pathname === "/post") {
     assetUrl.pathname = "/landing/";
   } else if (FREE_SURF_ASSET.test(url.pathname)) {
@@ -455,14 +427,6 @@ export default {
     // The landing file belongs to free.surf/post; don't serve a copy on the app's hosts.
     if (url.pathname === "/landing" || url.pathname.startsWith("/landing/")) {
       return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
-    }
-    // Reading pages live on free.surf/post. On post.free.surf (the app), send the
-    // ones that have moved there. A comparison moves when its rewrite exists in
-    // dashboard/landing/comparisons/; the rest stay here (noindex) until then.
-    // post.freesurf.tools is left alone (clean break from the old domain).
-    if (url.hostname === "post.free.surf" && (request.method === "GET" || request.method === "HEAD")) {
-      const moved = await movedToFreeSurf(url, env);
-      if (moved) return Response.redirect(moved, 301);
     }
     const origin = request.headers.get("Origin") ?? "";
     const headers = corsHeaders(origin);

@@ -14,11 +14,4 @@
     <priority>0.5</priority>
   </url>
 
-  <url>
-    <loc>https://post.freesurf.tools/resources/</loc>
-    <lastmod>2026-10-30</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-
 </urlset>
