@@ -2433,7 +2433,7 @@ async function revokeKey(id) {
 
 $("#btn-create-key")?.addEventListener("click", createKey);
 $("#btn-copy-llms")?.addEventListener("click", () => {
-  navigator.clipboard?.writeText("https://post.freesurf.tools/llms.txt").then(() => alert("Copied llms.txt URL!"));
+  navigator.clipboard?.writeText("https://free.surf/post/llms.txt").then(() => alert("Copied llms.txt URL!"));
 });
 
 // API docs mini-tabs (cURL / JavaScript / Python)

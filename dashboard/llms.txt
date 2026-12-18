@@ -6,13 +6,15 @@ fee. X is the only metered network: its API costs are passed through at cost
 ($0.015 per plain post, $0.20 for a post with a link) through optional credits.
 Everything else is free.
 
-Publish to X, LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube, and
-Bluesky from the web app at https://post.freesurf.tools, or from your own apps through
+Publish to X, LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube, Pinterest, and
+Bluesky from the web app at https://post.free.surf, or from your own apps through
 the API below. Posting and analytics are proxied through Bundle.social, so you
 don't manage platform credentials.
 
 Base URL: https://post.freesurf.tools
-Web app: https://post.freesurf.tools
+Web app: https://post.free.surf
+This file: https://free.surf/post/llms.txt
+Comparisons and guides: https://free.surf/post/resources/
 
 > This file and the in-app API tab (dashboard -> API) are the source of truth.
 > `archive/API_REFERENCE.md` is the old, superseded doc.

@@ -9,7 +9,7 @@ const FOOTER_TEMPLATE = `
         <div class="freesurf-footer-col">
           <span class="freesurf-footer-heading">Resources</span>
           <a href="https://free.surf/post/resources/">Comparisons</a>
-          <a href="https://post.free.surf/llms.txt" title="Machine-readable information for LLMs">LLMs.txt</a>
+          <a href="https://free.surf/post/llms.txt" title="Machine-readable information for LLMs">LLMs.txt</a>
         </div>
         <div class="freesurf-footer-col">
           <span class="freesurf-footer-heading">Newsletter</span>
@@ -27,7 +27,7 @@ const FOOTER_TEMPLATE = `
           <span class="freesurf-footer-heading">Platform</span>
           <a href="https://free.surf/post">Home</a>
           <a href="https://github.com/freesurf-ecosystem/freesurf-post">GitHub</a>
-          <a href="https://post.free.surf/llms.txt">API reference</a>
+          <a href="https://free.surf/post/llms.txt">API reference</a>
         </div>
         <div class="freesurf-footer-col">
           <span class="freesurf-footer-heading">Legal</span>

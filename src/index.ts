@@ -394,8 +394,21 @@ const WEB_APP_URL = "https://post.free.surf";
 // API and OAuth callbacks stay on post.free.surf / post.freesurf.tools. Routes on
 // the free.surf zone: free.surf/post and free.surf/post/*.
 const FREE_SURF_HOST = "free.surf";
-// What the landing page loads from this worker; everything else under /post/ is 404.
-const FREE_SURF_ASSET = /^\/post(\/css\/[a-z0-9._-]+\.css|\/favicon\.svg)$/;
+// What the landing page loads from this worker, plus llms.txt (the API reference);
+// everything else under /post/ is 404 unless handled below.
+const FREE_SURF_ASSET = /^\/post(\/css\/[a-z0-9._-]+\.css|\/favicon\.svg|\/llms\.txt)$/;
+
+async function movedToFreeSurf(url: URL, env: Env): Promise<string | null> {
+  const p = url.pathname;
+  if (p === "/resources" || p === "/resources/") return `https://${FREE_SURF_HOST}/post/resources/`;
+  if (p === "/llms.txt") return `https://${FREE_SURF_HOST}/post/llms.txt`;
+  const m = p.match(/^\/comparisons\/([a-z0-9-]+)\/?$/);
+  if (m && env.ASSETS) {
+    const res = await env.ASSETS.fetch(new Request(`https://${url.host}/landing/comparisons/${m[1]}/`, { method: "HEAD" }));
+    if (res.ok) return `https://${FREE_SURF_HOST}/post/comparisons/${m[1]}/`;
+  }
+  return null;
+}
 
 async function handleFreeSurfPost(request: Request, env: Env, url: URL): Promise<Response> {
   const notFound = () => new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
@@ -442,6 +455,14 @@ export default {
     // The landing file belongs to free.surf/post; don't serve a copy on the app's hosts.
     if (url.pathname === "/landing" || url.pathname.startsWith("/landing/")) {
       return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
+    }
+    // Reading pages live on free.surf/post. On post.free.surf (the app), send the
+    // ones that have moved there. A comparison moves when its rewrite exists in
+    // dashboard/landing/comparisons/; the rest stay here (noindex) until then.
+    // post.freesurf.tools is left alone (clean break from the old domain).
+    if (url.hostname === "post.free.surf" && (request.method === "GET" || request.method === "HEAD")) {
+      const moved = await movedToFreeSurf(url, env);
+      if (moved) return Response.redirect(moved, 301);
     }
     const origin = request.headers.get("Origin") ?? "";
     const headers = corsHeaders(origin);
