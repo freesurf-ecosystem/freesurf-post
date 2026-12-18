@@ -613,7 +613,7 @@ html:not([data-reviewer="true"]) .reviewer-only {
 }
 
 .hero-content {
-  max-width: 620px;
+  max-width: 880px;
   margin: 0 auto;
   padding: 48px 40px;
   background: var(--surface);
