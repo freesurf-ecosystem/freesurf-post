@@ -4,11 +4,11 @@
 // first time a user connects an account, posts or opens analytics), oldest first.
 // Emails come from auth.users via the admin API.
 //
-// Keys stay in Supabase: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are built in;
+// Keys stay in Supabase: SUPABASE_URL and the secret key are built in;
 // RESEND_API_KEY must be set under Edge Functions → Secrets.
 //
-// Only callable with the service-role key (Dashboard → Edge Functions → this
-// function → Test, role "service_role"). Request bodies:
+// Deploy with "Verify JWT" off. Call it with the project's secret key in the
+// header Authorization: Bearer sb_secret_... Request bodies:
 //   {"mode":"count"}
 //   {"mode":"test","to":"you@example.com","date":"Friday, December 19"}
 //   {"mode":"send","date":"Friday, December 19","from":0,"count":100}
@@ -17,7 +17,23 @@
 // anyone already emailed.
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+// The project's legacy keys (anon, service_role) are disabled, so this uses the
+// new secret key (sb_secret_...). Supabase provides it to functions as
+// SUPABASE_SECRET_KEYS (JSON, {"default": "sb_secret_..."}); a DOMAIN_MOVE_SECRET_KEY
+// secret, if set, takes precedence.
+function secretKey(): string {
+  const own = Deno.env.get("DOMAIN_MOVE_SECRET_KEY");
+  if (own) return own;
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+    if (keys.default) return keys.default;
+    const first = Object.values(keys)[0];
+    if (typeof first === "string") return first;
+  } catch { /* fall through */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+}
+const SERVICE_KEY = secretKey();
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY");
 const FROM = Deno.env.get("DOMAIN_MOVE_FROM") || "FreeSurf Post <support@freesurf.tools>";
 const REPLY_TO = "support@freesurf.tools";
@@ -111,8 +127,11 @@ async function resend(path: string, body: unknown) {
 }
 
 Deno.serve(async (req) => {
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!SERVICE_KEY || token !== SERVICE_KEY) return json({ error: "Service-role key required" }, 401);
+  // Caller must present the project's secret key (Authorization: Bearer <key>, or apikey: <key>).
+  // Deploy with JWT verification off: a secret key isn't a JWT, so the gateway would reject it.
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim() || (req.headers.get("apikey") || "").trim();
+  if (!SERVICE_KEY) return json({ error: "No secret key available: add DOMAIN_MOVE_SECRET_KEY under Edge Functions → Secrets" }, 500);
+  if (token !== SERVICE_KEY) return json({ error: "Secret key required" }, 401);
   if (req.method !== "POST") return json({ error: "POST a JSON body; see the top of the function" }, 405);
 
   let body: { mode?: string; to?: string; date?: string; from?: number; count?: number };
