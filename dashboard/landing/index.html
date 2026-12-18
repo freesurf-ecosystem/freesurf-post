@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- free.surf/post landing page. Served only on free.surf by src/index.ts
+       (handleFreeSurfPost); the app stays on post.free.surf. No app scripts
+       here, so nothing on this page calls the API. Asset paths start with /post/. -->
+  <script>
+    try {
+      var savedTheme = localStorage.getItem("freesurf-theme");
+      if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+    } catch (e) {}
+  </script>
+  <title>FreeSurf Post: Free Social Media Scheduler and Cross-Poster</title>
+  <meta name="description" content="Schedule and cross-post to Bluesky, X, LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube, and Pinterest. Free, open source, with an API and Android app." />
+  <link rel="canonical" href="https://free.surf/post" />
+  <link rel="icon" type="image/svg+xml" href="/post/favicon.svg" sizes="any" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FreeSurf" />
+  <meta property="og:title" content="FreeSurf Post: Free Social Media Scheduler" />
+  <meta property="og:description" content="Schedule once and publish everywhere. Free, open-source cross-posting to Bluesky, X, LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube, and Pinterest." />
+  <meta property="og:url" content="https://free.surf/post" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/post/css/style-redesigned.css?v=20261217b" />
+  <style>
+    .hidden { display: none !important; }
+    a { color: inherit; text-decoration: none; }
+    /* FreeSurf bar: the same row of products on every FreeSurf page. */
+    .fs-products { position: relative; }
+    .fs-products summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .fs-products summary::-webkit-details-marker { display: none; }
+    .fs-products[open] summary svg { transform: rotate(180deg); }
+    .fs-products-menu { position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% + 12px); z-index: 50; width: 300px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 12px 32px rgba(17,24,39,.12); padding: 8px; display: grid; gap: 2px; }
+    .fs-products-menu a { display: block; padding: 10px 12px; border-radius: 8px; color: #111827; text-decoration: none; font: 400 13px/1.35 Inter, system-ui, sans-serif; }
+    .fs-products-menu a:hover, .fs-products-menu a[aria-current] { background: #f3f4f6; }
+    .fs-products-menu strong { display: block; font-weight: 600; font-size: 14px; }
+    .fs-products-menu span { color: #6b7280; }
+    @media (max-width: 768px) { .fs-products-menu { position: static; transform: none; width: auto; box-shadow: none; margin-top: 8px; } }
+    .fs-bar { background: #111827; color: #d1d5db; font: 500 13px/1 Inter, system-ui, sans-serif; }
+    /* Full width, brand flush left, products after a divider. */
+    .fs-bar-inner { padding: 10px 16px; display: flex; align-items: center; gap: 22px; overflow-x: auto; white-space: nowrap; }
+    .fs-bar a { color: #d1d5db; }
+    .fs-bar a:hover { color: #fff; }
+    .fs-bar .fs-home { color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; padding-right: 22px; border-right: 1px solid #374151; }
+    .fs-bar .fs-home img { height: 20px; width: auto; display: block; }
+    .fs-bar .fs-current { color: #fff; border-bottom: 2px solid #fff; padding-bottom: 2px; }
+    /* The stylesheet draws a grid and a white cloud layer over the page
+       (body::before / body::after). Content must sit above them, as the app's
+       .app-shell does. */
+    .landing-shell { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+    .landing-main { flex: 1; padding: 0 24px 60px; }
+    /* Indent Post's own brand so it doesn't sit under the FreeSurf brand. */
+    .landing-main .marketing-header { padding: 20px 0 18px 32px; }
+    @media (max-width: 768px) { .landing-main .marketing-header { padding-left: 0; } }
+  </style>
+</head>
+<body>
+  <div class="landing-shell">
+  <main class="landing-main">
+        <header class="marketing-header">
+          <a href="/post" class="marketing-logo" aria-label="FreeSurf Post">
+            <svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true"><defs><mask id="card-mask-nav" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect x="0" y="0" width="100" height="100" fill="#ffffff"/><rect x="44" y="24" width="34" height="60" rx="7" transform="rotate(8 61 54)" fill="#000000" stroke="#000000" stroke-width="6"/></mask></defs><g fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><rect x="18" y="12" width="34" height="68" rx="7" transform="rotate(-12 35 46)" mask="url(#card-mask-nav)"/><rect x="44" y="24" width="34" height="60" rx="7" transform="rotate(8 61 54)"/></g></svg>
+            <span>FreeSurf Post</span>
+          </a>
+          <button class="marketing-menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav-menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <nav class="marketing-nav" id="nav-menu">
+            <details class="fs-products">
+              <summary class="marketing-link">Products <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></summary>
+              <div class="fs-products-menu">
+                <a href="https://free.surf/"><strong>Hiring Network</strong><span>Find contractors and freelancers, commission-free</span></a>
+                <a href="https://free.surf/post" aria-current="page"><strong>Post</strong><span>Schedule posts to every social network</span></a>
+                <a href="https://free.surf/invoices"><strong>Invoices</strong><span>Create and send invoices</span></a>
+                <a href="https://free.surf/links"><strong>Link-in-bio</strong><span>One page for all your links</span></a>
+                <a href="https://free.surf/transcriber"><strong>Transcriber</strong><span>Turn audio into text</span></a>
+                <a href="https://free.surf/reader"><strong>Reader</strong><span>Listen to any text read aloud</span></a>
+              </div>
+            </details>
+            <a class="marketing-link" href="#features">Features</a>
+            <a class="marketing-link" href="#pricing">Pricing</a>
+            <a class="marketing-link" href="/post/resources">Resources</a>
+            <a class="marketing-link marketing-cta" href="https://post.free.surf/#auth">Sign in / Sign up</a>
+          </nav>
+        </header>
+        <div class="hero">
+          <div class="hero-content">
+            <div class="hero-logo">
+              <svg class="logo-mark" width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><defs><mask id="card-mask-hero" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect x="0" y="0" width="100" height="100" fill="#ffffff"/><rect x="44" y="24" width="34" height="60" rx="7" transform="rotate(8 61 54)" fill="#000000" stroke="#000000" stroke-width="6"/></mask></defs><g fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><rect x="18" y="12" width="34" height="68" rx="7" transform="rotate(-12 35 46)" mask="url(#card-mask-hero)"/><rect x="44" y="24" width="34" height="60" rx="7" transform="rotate(8 61 54)"/></g></svg>
+            </div>
+            <h1 class="hero-title"><span class="hero-brand-name">FreeSurf Post</span><br><span>Post everywhere, from one place</span></h1>
+            
+            <p class="hero-description">Open source social media poster</p>
+            <p class="hero-tagline">Powered by FreeSurf:</p>
+            <p class="hero-tagline">a developing ecosystem of free tools</p>
+            <p class="hero-tagline hero-tagline2">for contractors, small businesses and everyday people</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-large" href="https://post.free.surf/#auth">Sign in or Get Started via Web</a>
+            </div>
+            <!-- Get the mobile app -->
+            <div class="app-download">
+              <a class="store-badge" href="https://play.google.com/store/apps/details?id=tools.freesurf.post" target="_blank" rel="noopener" aria-label="Get it on Google Play">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg>
+                <span class="store-badge-text"><span class="store-badge-top">Get it on</span><span class="store-badge-bottom">Google Play</span></span>
+              </a>
+            </div>
+            <div class="hero-platforms">
+              <span class="hero-platform-label">Works with</span>
+              <div class="hero-platform-icons">
+                <span class="hero-platform-icon" title="Bluesky">Bluesky</span>
+                <span class="hero-platform-icon" title="X">X</span>
+                <span class="hero-platform-icon" title="LinkedIn">LinkedIn</span>
+                <span class="hero-platform-icon" title="Facebook">Facebook</span>
+                <span class="hero-platform-icon" title="Instagram">Instagram</span>
+                <span class="hero-platform-icon" title="Threads">Threads</span>
+                <span class="hero-platform-icon" title="TikTok">TikTok</span>
+                <span class="hero-platform-icon" title="YouTube">YouTube</span>
+                <span class="hero-platform-icon" title="Pinterest">Pinterest</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="features" id="features">
+          <div class="features-grid">
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+              </div>
+              <h3 class="feature-title">Instant Cross-Posting</h3>
+              <p class="feature-description">Write once, publish to all your platforms in seconds. No switching between apps.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+              <h3 class="feature-title">Smart Scheduling</h3>
+              <p class="feature-description">Schedule posts for the perfect time. Calendar view with drag-and-drop.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <h3 class="feature-title">Teams for Every Brand</h3>
+              <p class="feature-description">Keep personal and client accounts in separate teams, and post to the right one every time.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </div>
+              <h3 class="feature-title">Track Performance</h3>
+              <p class="feature-description">Unified analytics across all platforms. See what resonates with your audience.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+              </div>
+              <h3 class="feature-title">Open Source</h3>
+              <p class="feature-description">Built in public and community-driven. <a href="https://github.com/ah8571/freesurf-to-post" target="_blank" style="color:var(--brand);font-weight:500;">View on GitHub →</a></p>
+            </div>
+            <div class="feature-card" id="pricing">
+              <div class="feature-icon">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              </div>
+              <h3 class="feature-title">100% Free — X API fees passed through at cost</h3>
+              <p class="feature-description">No subscriptions, no hidden fees. Open source and community-driven.</p>
+            </div>
+          </div>
+        </div>
+      
+  </main>
+  <!-- Same footer as the Post app (js/components/freesurf-post-footer.js). Keep in step. -->
+  <footer class="freesurf-footer">
+    <div class="freesurf-footer-inner">
+      <div class="freesurf-footer-brand">
+        <a href="https://free.surf/post" class="freesurf-footer-logo"><svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true"><defs><mask id="card-mask-landing-footer" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect x="0" y="0" width="100" height="100" fill="#ffffff"/><rect x="44" y="24" width="34" height="60" rx="7" transform="rotate(8 61 54)" fill="#000000" stroke="#000000" stroke-width="6"/></mask></defs><g fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><rect x="18" y="12" width="34" height="68" rx="7" transform="rotate(-12 35 46)" mask="url(#card-mask-landing-footer)"/><rect x="44" y="24" width="34" height="60" rx="7" transform="rotate(8 61 54)"/></g></svg>FreeSurf Post</a>
+        <p class="freesurf-footer-tagline">FreeSurf Post is a free social media scheduler. FreeSurf is an ecosystem of tools supporting a free, open-source contractor network connecting clients and contractors directly. No middleman fees, no subscriptions necessary.</p>
+      </div>
+      <div class="freesurf-footer-links">
+        <div class="freesurf-footer-col">
+          <span class="freesurf-footer-heading">Resources</span>
+          <a href="https://free.surf/post/resources">Comparisons and guides</a>
+          <a href="https://free.surf/post/llms.txt" title="Machine-readable information for LLMs">LLMs.txt</a>
+        </div>
+        <div class="freesurf-footer-col">
+          <span class="freesurf-footer-heading">Newsletter</span>
+          <a href="https://feedfree.tech" target="_blank" rel="noopener">Feedfree Digest</a>
+        </div>
+        <div class="freesurf-footer-col">
+          <span class="freesurf-footer-heading">FreeSurf tools</span>
+          <a href="https://free.surf/">Hiring Network</a>
+          <a href="https://free.surf/invoices">Invoices</a>
+          <a href="https://free.surf/links">Link-in-bio</a>
+          <a href="https://free.surf/transcriber">Meeting Transcriber</a>
+          <a href="https://free.surf/reader">Natural Voice Reader</a>
+        </div>
+        <div class="freesurf-footer-col">
+          <span class="freesurf-footer-heading">Platform</span>
+          <a href="https://free.surf/post">Home</a>
+          <a href="https://github.com/freesurf-ecosystem/freesurf-post">GitHub</a>
+          <a href="https://free.surf/post/llms.txt">API reference</a>
+        </div>
+        <div class="freesurf-footer-col">
+          <span class="freesurf-footer-heading">Legal</span>
+          <a href="https://free.surf/privacy">Privacy</a>
+          <a href="https://free.surf/terms">Terms</a>
+          <a href="https://free.surf/support">Support</a>
+        </div>
+      </div>
+    </div>
+    <div class="freesurf-footer-bottom">
+      <span>&copy; 2026 FreeSurf Post. Built for independent workers.</span>
+    </div>
+  </footer>
+  </div>
+  <script>
+    document.getElementById("footer-year").textContent = new Date().getFullYear();
+    (function () {
+      var btn = document.querySelector(".marketing-menu-btn");
+      var nav = document.querySelector(".marketing-nav");
+      if (!btn || !nav) return;
+      btn.addEventListener("click", function () {
+        var open = !nav.classList.contains("open");
+        nav.classList.toggle("open", open);
+        btn.setAttribute("aria-expanded", String(open));
+      });
+      nav.addEventListener("click", function (e) { if (e.target.closest("a")) nav.classList.remove("open"); });
+    })();
+  </script>
+<script>
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.fs-products[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+  });
+</script>
+</body>
+</html>

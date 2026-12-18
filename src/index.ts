@@ -390,10 +390,44 @@ function linkedInDirectConfig(env: Env) {
 // callback URLs registered with the platforms, which stay on post.freesurf.tools.
 const WEB_APP_URL = "https://post.free.surf";
 
+// free.surf/post: the landing page only (dashboard/landing/index.html). The app,
+// API and OAuth callbacks stay on post.free.surf / post.freesurf.tools. Routes on
+// the free.surf zone: free.surf/post and free.surf/post/*.
+const FREE_SURF_HOST = "free.surf";
+// What the landing page loads from this worker; everything else under /post/ is 404.
+// The reading pages (/post/resources, /post/comparisons/*, /post/llms.txt) are in
+// freesurf-hire, whose more specific free.surf routes win over this one.
+const FREE_SURF_ASSET = /^\/post(\/css\/[a-z0-9._-]+\.css|\/favicon\.svg)$/;
+
+async function handleFreeSurfPost(request: Request, env: Env, url: URL): Promise<Response> {
+  const notFound = () => new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
+  if (!env.ASSETS) return notFound();
+
+  if (url.pathname === "/post/") {
+    return Response.redirect(`https://${FREE_SURF_HOST}/post${url.search}`, 301);
+  }
+  const assetUrl = new URL(url);
+  if (url.pathname === "/post") {
+    assetUrl.pathname = "/landing/";
+  } else if (FREE_SURF_ASSET.test(url.pathname)) {
+    assetUrl.pathname = url.pathname.slice("/post".length);
+  } else {
+    return notFound();
+  }
+  return env.ASSETS.fetch(new Request(assetUrl, request));
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.hostname === FREE_SURF_HOST) {
+      return handleFreeSurfPost(request, env, url);
+    }
+    // The landing file belongs to free.surf/post; don't serve a copy on the app's hosts.
+    if (url.pathname === "/landing" || url.pathname.startsWith("/landing/")) {
+      return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
+    }
     const origin = request.headers.get("Origin") ?? "";
     const headers = corsHeaders(origin);
 
