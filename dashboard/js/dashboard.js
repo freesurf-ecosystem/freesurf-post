@@ -645,7 +645,6 @@ function setAuthMode(mode) {
 }
 
 $("#btn-sign-in").addEventListener("click", showAuth);
-$("#btn-hero-signin").addEventListener("click", showAuth);
 $("#btn-auth-toggle").addEventListener("click", () =>
   setAuthMode(authMode === "signin" ? "signup" : "signin")
 );
@@ -987,6 +986,9 @@ function showView(name) {
   // login until the opt-in is answered or deferred. Redirect any normal view
   // here while it is still required.
   if (session && needsOnboarding() && name !== "onboarding") name = "onboarding";
+  // The app has no homepage of its own (that's free.surf/post); "welcome" means
+  // the signed-out start, which is the sign-in view.
+  if (name === "welcome") name = session ? "compose" : "auth";
   currentView = name;
   $$(".view").forEach((v) => v.classList.add("hidden"));
   const target = $(`#view-${name}`);
