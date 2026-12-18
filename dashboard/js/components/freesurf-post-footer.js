@@ -22,6 +22,7 @@ const FOOTER_TEMPLATE = `
           <a href="https://free.surf/links">Link-in-bio</a>
           <a href="https://free.surf/transcriber">Meeting Transcriber</a>
           <a href="https://free.surf/reader">Natural Voice Reader</a>
+          <a href="https://free.surf/directories">Directories</a>
         </div>
         <div class="freesurf-footer-col">
           <span class="freesurf-footer-heading">Platform</span>
