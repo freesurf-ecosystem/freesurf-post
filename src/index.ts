@@ -253,7 +253,11 @@ const TEXT_REQUIRED_PLATFORMS: Partial<Record<Platform, string>> = {
  * Per-platform media validation. Returns a user-facing error, or null when the
  * media set is acceptable. Caps mirror Bundle's documented limits.
  */
-function validateMediaForPlatform(platform: Platform, media: MediaRef[]): string | null {
+function validateMediaForPlatform(platform: Platform, media: MediaRef[], text?: string): string | null {
+  // Text limits Bundle enforces per platform; catch them here with a fix-it hint.
+  if (platform === "threads" && text && text.length > 500) {
+    return `Threads allows 500 characters; this post is ${text.length}. Shorten it, or move the extra text into a first comment (firstComment).`;
+  }
   if (!media.length) return null;
   const kinds = media.map(mediaKind);
   const images = kinds.filter((k) => k === "image").length;
@@ -289,6 +293,9 @@ function validateMediaForPlatform(platform: Platform, media: MediaRef[]): string
       if (media.length > 10) return "Threads supports up to 10 images (or one video).";
       if (videos > 1) return "Threads supports one video or up to 10 images.";
       if (images > 0 && videos > 0) return "Threads can't mix images and video in one post.";
+      return null;
+    case "linkedin":
+      if (media.length > 10) return `LinkedIn supports up to 10 images per post; this one has ${media.length}.`;
       return null;
     case "pinterest":
       if (media.length > 1) return "Pinterest supports one image or video per pin.";
@@ -3633,7 +3640,7 @@ async function handlePost(
   const results: PlatformPostResult[] = await Promise.all(
     body.platforms.map(async (platform) => {
       try {
-      const mediaError = validateMediaForPlatform(platform, media);
+      const mediaError = validateMediaForPlatform(platform, media, text);
       if (mediaError) return { platform, success: false, error: mediaError };
       if (!text && TEXT_REQUIRED_PLATFORMS[platform]) {
         return { platform, success: false, error: `${TEXT_REQUIRED_PLATFORMS[platform]} requires text content.` };
@@ -4019,6 +4026,14 @@ async function postViaProvider(
     platformData = { ...platformData, ...extra };
   }
 
+  if (platform === "tiktok") {
+    // TikTok only auto-adds music to photo posts; Bundle rejects the flag on
+    // videos, so drop it there instead of failing the whole post.
+    if (platformData.type !== "IMAGE") delete platformData.autoAddMusic;
+    // Oversized photos (> 1080x1920 / 1920x1080) are rejected unless scaled.
+    if (platformData.type === "IMAGE" && platformData.autoScale === undefined) platformData.autoScale = true;
+  }
+
   try {
     const now = new Date().toISOString();
     const postPayload: Record<string, any> = {
@@ -4129,7 +4144,7 @@ async function handleSchedule(
 
   if (!text && !media.length) return errorResponse("Text or media content is required", 400, origin);
   for (const platform of body.platforms) {
-    const mediaError = validateMediaForPlatform(platform, media);
+    const mediaError = validateMediaForPlatform(platform, media, text);
     if (mediaError) return errorResponse(mediaError, 400, origin);
     if (!text && TEXT_REQUIRED_PLATFORMS[platform]) {
       return errorResponse(`${TEXT_REQUIRED_PLATFORMS[platform]} requires text content.`, 400, origin);
@@ -5625,7 +5640,7 @@ async function handleAddToQueue(
   const mediaIds = media.map((m) => m.uploadId);
   if (!text && !media.length) return errorResponse("Text or media content is required", 400, origin);
   for (const platform of body.platforms) {
-    const mediaError = validateMediaForPlatform(platform, media);
+    const mediaError = validateMediaForPlatform(platform, media, text);
     if (mediaError) return errorResponse(mediaError, 400, origin);
     if (!text && TEXT_REQUIRED_PLATFORMS[platform]) {
       return errorResponse(`${TEXT_REQUIRED_PLATFORMS[platform]} requires text content.`, 400, origin);
