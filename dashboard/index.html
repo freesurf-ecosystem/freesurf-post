@@ -623,6 +623,39 @@ curl -X POST https://post.freesurf.tools/api/post \
             <pre class="api-code"><code>$uploadId = (curl.exe -s -X POST https://post.freesurf.tools/api/media/upload -H "FSP-API-KEY: fsp_live_..." -F "file=@video.mp4" | ConvertFrom-Json).uploadId</code></pre>
             <p class="api-text"><code>text</code> is the caption. Pass multiple ids for carousels (X, LinkedIn, Instagram); TikTok/YouTube need a single video.</p>
             <p class="api-text"><strong>Supported types:</strong> jpg / jpeg / png / gif / mp4 / mov / pdf.</p>
+            <p class="api-text"><strong>Large files (over 90 MB, up to 5 GB)</strong>: a single upload request tops out around 90 MB (Cloudflare caps requests at 100 MB), so send bigger videos in parts. It's free and uses the same API key.</p>
+            <p class="api-text">1. <code>POST /api/media/multipart/init</code> with <code>{"fileName":"clip.mp4","fileSize":&lt;bytes&gt;}</code> returns <code>uploadId</code>, <code>path</code>, <code>partSize</code> (64 MiB) and <code>teamId</code>.<br>
+            2. For each <code>partSize</code> chunk, <code>POST /api/media/multipart/part?uploadId=…&amp;path=…&amp;teamId=…&amp;partNumber=N</code> (from 1) with the raw bytes as the body. It returns <code>{partNumber, etag}</code>.<br>
+            3. <code>POST /api/media/multipart/complete</code> with <code>{"uploadId","path","teamId","parts":[{partNumber,etag},…]}</code>. Put the returned <code>id</code> in <code>mediaUrls</code>.<br>
+            <code>POST /api/media/multipart/abort</code> (same three ids) cancels an unfinished upload.</p>
+            <p class="api-text">Python helper that handles any size:</p>
+            <pre class="api-code"><code>import os, requests
+API = "https://post.freesurf.tools"
+H = {"Authorization": "Bearer fsp_live_..."}
+
+def upload(path):
+    size = os.path.getsize(path)
+    if size &lt;= 90 * 1024 * 1024:
+        with open(path, "rb") as f:
+            r = requests.post(f"{API}/api/media/upload", headers=H, files={"file": f})
+        r.raise_for_status()
+        return r.json()["uploadId"]
+    r = requests.post(f"{API}/api/media/multipart/init", headers=H,
+                      json={"fileName": os.path.basename(path), "fileSize": size})
+    r.raise_for_status()
+    init = r.json()
+    q = {k: init[k] for k in ("uploadId", "path", "teamId")}
+    parts, n = [], 1
+    with open(path, "rb") as f:
+        while chunk := f.read(init["partSize"]):
+            r = requests.post(f"{API}/api/media/multipart/part", headers=H,
+                              params={**q, "partNumber": n}, data=chunk)
+            r.raise_for_status()
+            parts.append(r.json())
+            n += 1
+    r = requests.post(f"{API}/api/media/multipart/complete", headers=H, json={**q, "parts": parts})
+    r.raise_for_status()
+    return r.json()["id"]</code></pre>
           </details>
 
           <details class="api-section">
