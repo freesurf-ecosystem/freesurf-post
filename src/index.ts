@@ -2822,7 +2822,11 @@ async function handleMediaUpload(
       headers: { "Content-Type": "application/json", "x-api-key": env.SOCIAL_API_PROVIDER_KEY },
       body: JSON.stringify({ teamId, url: body.url }),
     });
-    return json(await res.json(), res.status, headers);
+    const data = (await res.json().catch(() => null)) as any;
+    if (!res.ok || !data?.id) {
+      return errorResponse(data?.message || "Could not import that URL. It must be a direct link to the file.", res.status || 502, origin);
+    }
+    return json({ uploadId: data.id, ...data }, 200, headers);
   } catch { return json({ error: "Upload failed" }, 502, headers); }
 }
 
@@ -2843,8 +2847,12 @@ async function handleMediaUploadFile(
   const file = form.get("file");
   if (!file || typeof file === "string") return errorResponse("No file", 400, origin);
 
-  const teamId = await resolveBundleTeamId(user.sub, (form.get("teamId") as string) || undefined, env);
-  if (!teamId) return errorResponse("Could not provision a team", 502, origin);
+  const formTeamId = (form.get("teamId") as string) || undefined;
+  const formTeam = (form.get("team") as string) || undefined;
+  const teamId = formTeamId || formTeam
+    ? await resolveTeamId(user.sub, formTeamId, formTeam, env)
+    : await getOrCreateBundleTeam(user.sub, env);
+  if (!teamId) return errorResponse("Team not found", 404, origin);
 
   // Infer the MIME type from the filename when the client didn't send one
   // (e.g. curl uploads arrive as application/octet-stream and Bundle rejects

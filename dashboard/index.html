@@ -609,32 +609,14 @@ requests.post("https://post.freesurf.tools/api/post",
   ],
   "postedAt": "2026-08-30T19:00:00Z"
 }</code></pre>
-            <p class="api-text"><strong>Media (images / videos)</strong> — upload a local file to get an <code>uploadId</code>, then pass it in <code>mediaUrls</code>:</p>
-            <pre class="api-code"><code>curl -X POST https://post.freesurf.tools/api/media/upload \
-  -H "Authorization: Bearer fsp_live_..." \
-  -F "file=@/path/to/image.png"
-
-# then post with the returned uploadId
-curl -X POST https://post.freesurf.tools/api/post \
-  -H "Authorization: Bearer fsp_live_..." \
-  -H "Content-Type: application/json" \
-  -d '{"platforms":["x"],"text":"Caption here","team":"Personal","mediaUrls":["UPLOAD_ID"]}'</code></pre>
-            <p class="api-text">The upload response is JSON — grab the <code>uploadId</code> field (it's the first field) and use it in <code>mediaUrls</code>. PowerShell one-liner to capture it:</p>
-            <pre class="api-code"><code>$uploadId = (curl.exe -s -X POST https://post.freesurf.tools/api/media/upload -H "FSP-API-KEY: fsp_live_..." -F "file=@video.mp4" | ConvertFrom-Json).uploadId</code></pre>
-            <p class="api-text"><code>text</code> is the caption. Pass multiple ids for carousels (X, LinkedIn, Instagram); TikTok/YouTube need a single video.</p>
-            <p class="api-text"><strong>Supported types:</strong> jpg / jpeg / png / gif / mp4 / mov / pdf.</p>
-            <p class="api-text"><strong>Large files (over 90 MB, up to 5 GB)</strong>: a single upload request tops out around 90 MB (Cloudflare caps requests at 100 MB). For bigger videos, get a signed upload URL and send the whole file there in one go. No chunking, free, same API key.</p>
-            <p class="api-text">1. <code>POST /api/media/upload-url</code> with <code>{"fileName":"clip.mp4","fileSize":&lt;bytes&gt;,"team":"Personal"}</code> returns <code>url</code>, <code>path</code>, <code>teamId</code> and <code>contentType</code>.<br>
-            2. <code>PUT</code> the whole file to <code>url</code>: <code>curl -T clip.mp4 -H "Content-Type: video/mp4" "&lt;url&gt;"</code><br>
-            3. <code>POST /api/media/upload-url/finalize</code> with <code>{"path","teamId"}</code> returns the <code>uploadId</code> for <code>mediaUrls</code> (post or schedule).</p>
-            <p class="api-text">Platform limits still apply: TikTok videos max 1 GB and 10 minutes.</p>
-            <p class="api-text">Python helper that handles any size:</p>
+            <p class="api-text"><strong>Media (images / videos)</strong>: upload a file, then pass the returned <code>uploadId</code> in <code>mediaUrls</code> when you post or schedule. Upload to the same team you post to.</p>
+            <p class="api-text"><strong>Any size, up to 5 GB (recommended):</strong> this helper works for every file, small or large.</p>
             <pre class="api-code"><code>import os, requests
 API = "https://post.freesurf.tools"
 H = {"Authorization": "Bearer fsp_live_..."}
 
 def upload(path, team=None):
-    """Upload any file up to 5 GB in one go. Returns the uploadId."""
+    """Upload a file of any size (up to 5 GB). Returns the uploadId."""
     body = {"fileName": os.path.basename(path), "fileSize": os.path.getsize(path)}
     if team:
         body["team"] = team
@@ -646,8 +628,16 @@ def upload(path, team=None):
     r = requests.post(f"{API}/api/media/upload-url/finalize", headers=H,
                       json={"path": up["path"], "teamId": up["teamId"]})
     r.raise_for_status()
-    return r.json()["uploadId"]</code></pre>
-            <p class="api-text">Already hosted at a direct link? <code>POST /api/media</code> with <code>{"url":"https://..."}</code> imports it in one call.</p>
+    return r.json()["uploadId"]
+
+upload_id = upload("clip.mp4", team="Personal")</code></pre>
+            <p class="api-text">Without the helper, it's 3 calls: <code>POST /api/media/upload-url</code> with <code>{"fileName","fileSize","team"}</code> returns a one-time <code>url</code>; <code>PUT</code> the whole file to it (<code>curl -T clip.mp4 -H "Content-Type: video/mp4" "&lt;url&gt;"</code>); then <code>POST /api/media/upload-url/finalize</code> with the returned <code>{"path","teamId"}</code> gives the <code>uploadId</code>.</p>
+            <p class="api-text"><strong>Quick upload, files under 90 MB:</strong> one call.</p>
+            <pre class="api-code"><code>curl -X POST https://post.freesurf.tools/api/media/upload \
+  -H "Authorization: Bearer fsp_live_..." \
+  -F "file=@clip.mp4" -F "team=Personal"</code></pre>
+            <p class="api-text"><strong>Already online:</strong> <code>POST /api/media</code> with <code>{"url":"https://...","team":"Personal"}</code> (needs a direct link to the file).</p>
+            <p class="api-text">Supported types: jpg, jpeg, png, gif, mp4, mov, pdf. Pass several ids for carousels (X, LinkedIn, Instagram); TikTok and YouTube take one video. TikTok videos max 1 GB and 10 minutes.</p>
           </details>
 
           <details class="api-section">
