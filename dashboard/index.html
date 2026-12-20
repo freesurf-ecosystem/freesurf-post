@@ -627,6 +627,7 @@ curl -X POST https://post.freesurf.tools/api/post \
             <p class="api-text">1. <code>POST /api/media/upload-url</code> with <code>{"fileName":"clip.mp4","fileSize":&lt;bytes&gt;,"team":"Personal"}</code> returns <code>url</code>, <code>path</code>, <code>teamId</code> and <code>contentType</code>.<br>
             2. <code>PUT</code> the whole file to <code>url</code>: <code>curl -T clip.mp4 -H "Content-Type: video/mp4" "&lt;url&gt;"</code><br>
             3. <code>POST /api/media/upload-url/finalize</code> with <code>{"path","teamId"}</code> returns the <code>uploadId</code> for <code>mediaUrls</code> (post or schedule).</p>
+            <p class="api-text">Platform limits still apply: TikTok videos max 1 GB and 10 minutes.</p>
             <p class="api-text">Python helper that handles any size:</p>
             <pre class="api-code"><code>import os, requests
 API = "https://post.freesurf.tools"
