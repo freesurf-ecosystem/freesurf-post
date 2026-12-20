@@ -691,6 +691,14 @@ async function handleApi(
     return handleMediaMultipartAbort(request, env, origin, h);
   }
 
+  // --- Signed-URL uploads for API callers (whole file PUT straight to storage) ---
+  if (url.pathname === "/api/media/upload-url" && request.method === "POST") {
+    return handleMediaUploadUrlInit(request, env, origin, h);
+  }
+  if (url.pathname === "/api/media/upload-url/finalize" && request.method === "POST") {
+    return handleMediaUploadUrlFinalize(request, env, origin, h);
+  }
+
   // --- POST /api/import — start Bundle post history import ---
   if (url.pathname === "/api/import" && request.method === "POST") {
     return handlePostImport(request, env, origin, h);
@@ -2792,11 +2800,14 @@ async function handleMediaUpload(
   if (!user) return errorResponse("Unauthorized", 401, origin);
   if (!env.SOCIAL_API_PROVIDER_KEY || !env.SUPABASE_SECRET_KEY) return errorResponse("Not configured", 501, origin);
 
-  let body: { url: string };
+  let body: { url: string; teamId?: string; team?: string };
   try { body = (await request.json()) as any; } catch { return errorResponse("Invalid JSON", 400, origin); }
+  if (!body?.url || typeof body.url !== "string") return errorResponse("url is required", 400, origin);
 
-  const teamId = await getOrCreateBundleTeam(user.sub, env);
-  if (!teamId) return errorResponse("Could not provision a team", 502, origin);
+  const teamId = body.teamId || body.team
+    ? await resolveTeamId(user.sub, body.teamId, body.team, env)
+    : await getOrCreateBundleTeam(user.sub, env);
+  if (!teamId) return errorResponse("Team not found", 404, origin);
 
   try {
     const res = await fetch("https://api.bundle.social/api/v1/upload/from-url", {
@@ -3053,6 +3064,101 @@ async function handleMediaMultipartAbort(
   } catch (e) {
     console.error("[multipart] abort exception", e instanceof Error ? e.message : String(e));
     return errorResponse("Could not abort the upload", 502, origin);
+  }
+}
+
+/**
+ * Signed-URL uploads (API-first path for large files).
+ *
+ * POST /api/media/upload-url           { fileName, fileSize?, mimeType?, teamId?|team? } -> { url, path, teamId }
+ * PUT  <url>                           whole file, sent straight to storage (not via this Worker)
+ * POST /api/media/upload-url/finalize  { path, teamId } -> upload object (use its id)
+ *
+ * The file bytes skip Cloudflare entirely, so the 100 MB request cap does not
+ * apply and the caller needs no chunking. Bundle bounds a single PUT at 5 GiB.
+ * The dashboard keeps using multipart (a browser PUT to Bundle's storage would
+ * need CORS); this route is for curl/scripts/agents.
+ */
+const BUNDLE_UPLOAD_INIT = "https://api.bundle.social/api/v1/upload/init";
+const BUNDLE_UPLOAD_FINALIZE = "https://api.bundle.social/api/v1/upload/finalize";
+
+async function handleMediaUploadUrlInit(
+  request: Request, env: Env, origin: string, headers: Record<string, string>
+): Promise<Response> {
+  const user = await authenticateRequest(request, env);
+  if (!user) return errorResponse("Unauthorized", 401, origin);
+  if (!env.SOCIAL_API_PROVIDER_KEY || !env.SUPABASE_SECRET_KEY) {
+    return errorResponse("Not configured", 501, origin);
+  }
+
+  let body: { fileName?: string; mimeType?: string; fileSize?: number; teamId?: string; team?: string };
+  try { body = (await request.json()) as any; } catch { return errorResponse("Invalid JSON", 400, origin); }
+
+  const fileName = typeof body.fileName === "string" ? body.fileName.trim() : "";
+  if (!fileName) return errorResponse("fileName is required", 400, origin);
+  const fileSize = body.fileSize === undefined ? undefined : Number(body.fileSize);
+  if (fileSize !== undefined && (!Number.isFinite(fileSize) || fileSize <= 0)) {
+    return errorResponse("fileSize must be a positive number of bytes", 400, origin);
+  }
+  if (fileSize !== undefined && fileSize > MULTIPART_MAX_BYTES) {
+    return errorResponse("File is too large. Max 5 GB per file.", 400, origin);
+  }
+  const mimeType = normalizeUploadMime(body.mimeType, fileName);
+  if (!mimeType) {
+    return errorResponse("Unsupported file type. Use jpg, jpeg, png, gif, mp4, mov or pdf.", 400, origin);
+  }
+
+  const teamId = body.teamId || body.team
+    ? await resolveTeamId(user.sub, body.teamId, body.team, env)
+    : await getOrCreateBundleTeam(user.sub, env);
+  if (!teamId) return errorResponse("Team not found", 404, origin);
+
+  try {
+    const res = await fetch(BUNDLE_UPLOAD_INIT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": env.SOCIAL_API_PROVIDER_KEY },
+      body: JSON.stringify({ teamId, fileName, mimeType, ...(fileSize ? { fileSize } : {}) }),
+    });
+    const data = (await res.json().catch(() => null)) as any;
+    if (!res.ok || !data?.url || !data?.path) {
+      console.error("[upload-url] init failed", res.status, JSON.stringify(data));
+      return errorResponse(data?.message || "Could not start the upload", res.status || 502, origin);
+    }
+    return json({ url: data.url, path: data.path, teamId, method: "PUT", contentType: mimeType }, 200, headers);
+  } catch (e) {
+    console.error("[upload-url] init exception", e instanceof Error ? e.message : String(e));
+    return errorResponse("Could not start the upload", 502, origin);
+  }
+}
+
+async function handleMediaUploadUrlFinalize(
+  request: Request, env: Env, origin: string, headers: Record<string, string>
+): Promise<Response> {
+  const user = await authenticateRequest(request, env);
+  if (!user) return errorResponse("Unauthorized", 401, origin);
+  if (!env.SOCIAL_API_PROVIDER_KEY) return errorResponse("Not configured", 501, origin);
+
+  let body: { path?: string; teamId?: string };
+  try { body = (await request.json()) as any; } catch { return errorResponse("Invalid JSON", 400, origin); }
+  const path = typeof body.path === "string" ? body.path : "";
+  if (!path) return errorResponse("path is required", 400, origin);
+
+  try {
+    const res = await fetch(BUNDLE_UPLOAD_FINALIZE, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": env.SOCIAL_API_PROVIDER_KEY },
+      body: JSON.stringify({ path, ...(body.teamId ? { teamId: body.teamId } : {}) }),
+    });
+    const data = (await res.json().catch(() => null)) as any;
+    if (!res.ok || !data?.id) {
+      console.error("[upload-url] finalize failed", res.status, JSON.stringify(data));
+      return errorResponse(data?.message || "Could not finish the upload. Did the PUT succeed?", res.status || 502, origin);
+    }
+    console.log("[upload-url] finalized", JSON.stringify({ id: data.id, type: data.type, fileSize: data.fileSize }));
+    return json({ uploadId: data.id, ...data }, 200, headers);
+  } catch (e) {
+    console.error("[upload-url] finalize exception", e instanceof Error ? e.message : String(e));
+    return errorResponse("Could not finish the upload", 502, origin);
   }
 }
 
