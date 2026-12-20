@@ -31,6 +31,12 @@ const FOOTER_TEMPLATE = `
           <a href="https://free.surf/post/llms.txt">API reference</a>
         </div>
         <div class="freesurf-footer-col">
+          <span class="freesurf-footer-heading">Review us</span>
+          <a href="https://github.com/freesurf-ecosystem/freesurf-post" target="_blank" rel="noopener">Add a star on GitHub</a>
+          <a href="https://www.g2.com/products/freesurf-post" target="_blank" rel="noopener">G2</a>
+          <a href="https://www.producthunt.com/products/freesurf-post" target="_blank" rel="noopener">Product Hunt</a>
+        </div>
+        <div class="freesurf-footer-col">
           <span class="freesurf-footer-heading">Legal</span>
           <a href="https://free.surf/privacy">Privacy</a>
           <a href="https://free.surf/terms">Terms</a>
