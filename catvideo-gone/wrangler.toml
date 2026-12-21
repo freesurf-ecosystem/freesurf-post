@@ -1,0 +1,12 @@
+# Retired domain catvideo.app (old FreeSurf Post name): every page is 410 Gone +
+# noindex so search engines drop it for good. /api/* still forwards (308) to
+# post.freesurf.tools in case an old build calls it.
+# Turn OFF the catvideo.app zone's Redirect Rule, or it runs first and this never does.
+name = "catvideo-gone"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [
+  { pattern = "catvideo.app/*", zone_name = "catvideo.app" },
+  { pattern = "www.catvideo.app/*", zone_name = "catvideo.app" },
+]
