@@ -129,9 +129,12 @@ async function resend(path: string, body: unknown) {
 Deno.serve(async (req) => {
   // Caller must present the project's secret key (Authorization: Bearer <key>, or apikey: <key>).
   // Deploy with JWT verification off: a secret key isn't a JWT, so the gateway would reject it.
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim() || (req.headers.get("apikey") || "").trim();
+  // Either header may carry it: the dashboard's Test panel adds its own Authorization header,
+  // and the gateway wants sb_ keys in apikey.
+  const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const apikey = (req.headers.get("apikey") || "").trim();
   if (!SERVICE_KEY) return json({ error: "No secret key available: add DOMAIN_MOVE_SECRET_KEY under Edge Functions → Secrets" }, 500);
-  if (token !== SERVICE_KEY) return json({ error: "Secret key required" }, 401);
+  if (bearer !== SERVICE_KEY && apikey !== SERVICE_KEY) return json({ error: "Secret key required (send it in the apikey header)" }, 401);
   if (req.method !== "POST") return json({ error: "POST a JSON body; see the top of the function" }, 405);
 
   let body: { mode?: string; to?: string; date?: string; from?: number; count?: number };
