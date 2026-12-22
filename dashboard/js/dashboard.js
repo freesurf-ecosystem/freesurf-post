@@ -989,6 +989,12 @@ function showView(name) {
   // The app has no homepage of its own (that's free.surf/post); "welcome" means
   // the signed-out start, which is the sign-in view.
   if (name === "welcome") name = session ? "compose" : "auth";
+  // Already signed in (e.g. arriving from free.surf/post's "Sign in" link, post.free.surf/#auth):
+  // skip the sign-in card and drop #auth from the address.
+  if (name === "auth" && session) {
+    name = needsOnboarding() ? "onboarding" : "compose";
+    if (location.hash === "#auth") history.replaceState(null, "", location.pathname + location.search);
+  }
   currentView = name;
   $$(".view").forEach((v) => v.classList.add("hidden"));
   const target = $(`#view-${name}`);
