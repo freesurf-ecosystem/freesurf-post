@@ -58,12 +58,16 @@ async function rest(path: string) {
 // Resend rejects a whole batch if one address is a reserved test domain (example.com etc.) or malformed,
 // so those are left out of the list. Deterministic, so "from" offsets stay the same between days.
 const RESERVED = /(^|\.)(example\.(com|org|net)|test|invalid|localhost|local)$/;
+// Plain ASCII address: dot-separated local part, letters/digits/hyphens domain labels, 2+ letter TLD.
+const EMAIL = /^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 function deliverable(e: string): boolean {
-  const m = /^[^@\s]+@([^@\s]+\.[^@\s]+)$/.exec(e);
-  return !!m && !RESERVED.test(m[1]);
+  if (!EMAIL.test(e)) return false;
+  return !RESERVED.test(e.split("@")[1]);
 }
+const skippedAddrs: string[] = [];
 
 async function recipients(): Promise<string[]> {
+  skippedAddrs.length = 0; // module state survives between warm invocations
   // user ids in team-creation order (a user with several teams counts once, at their first)
   const order: string[] = [];
   const seen = new Set<string>();
@@ -93,7 +97,9 @@ async function recipients(): Promise<string[]> {
   const dup = new Set<string>();
   for (const id of order) {
     const e = emails.get(id);
-    if (e && deliverable(e) && !dup.has(e)) { dup.add(e); out.push(e); }
+    if (!e || dup.has(e)) continue;
+    if (!deliverable(e)) { skippedAddrs.push(e); continue; }
+    dup.add(e); out.push(e);
   }
   return out;
 }
@@ -167,7 +173,7 @@ Deno.serve(async (req) => {
   try {
     if (body.mode === "count") {
       const list = await recipients();
-      return json({ recipients: list.length });
+      return json({ recipients: list.length, skipped: skippedAddrs });
     }
 
     if (!RESEND_KEY) return json({ error: "Set RESEND_API_KEY under Edge Functions → Secrets" }, 500);
@@ -184,18 +190,36 @@ Deno.serve(async (req) => {
       const from = Math.max(0, Number(body.from ?? 0));
       const count = Math.max(0, Math.min(Number(body.count ?? 100), 500));
       const slice = list.slice(from, from + count);
-      let sent = 0;
+      let sent = 0, done = 0;
+      const rejected: { to: string; reason: string }[] = [];
       for (let i = 0; i < slice.length; i += 100) {
         const chunk = slice.slice(i, i + 100);
         try {
           await resend("/emails/batch", chunk.map((to) => message(to, body.date!)));
+          sent += chunk.length; done += chunk.length;
         } catch (e) {
-          return json({ error: String(e), sent, next_from: from + sent, total: list.length }, 502);
+          // One bad address fails the whole batch (422). Fall back to one email at a time,
+          // skipping only the addresses Resend refuses. Anything else stops the run.
+          if (!String(e).includes(": 422 ")) {
+            return json({ error: String(e), sent, rejected, next_from: from + done, total: list.length }, 502);
+          }
+          for (const to of chunk) {
+            try {
+              await resend("/emails", message(to, body.date!));
+              sent++;
+            } catch (e2) {
+              if (!String(e2).includes(": 422 ")) {
+                return json({ error: String(e2), sent, rejected, next_from: from + done, total: list.length }, 502);
+              }
+              rejected.push({ to, reason: String(e2).slice(0, 200) });
+            }
+            done++;
+            await sleep(550); // Resend allows about 2 requests a second
+          }
         }
-        sent += chunk.length;
         await sleep(600);
       }
-      return json({ sent, next_from: from + sent, total: list.length, remaining: Math.max(0, list.length - from - sent) });
+      return json({ sent, rejected, next_from: from + done, total: list.length, remaining: Math.max(0, list.length - from - done) });
     }
 
     return json({ error: 'mode must be "count", "test" or "send"' }, 400);
