@@ -55,6 +55,14 @@ async function rest(path: string) {
   return res.json();
 }
 
+// Resend rejects a whole batch if one address is a reserved test domain (example.com etc.) or malformed,
+// so those are left out of the list. Deterministic, so "from" offsets stay the same between days.
+const RESERVED = /(^|\.)(example\.(com|org|net)|test|invalid|localhost|local)$/;
+function deliverable(e: string): boolean {
+  const m = /^[^@\s]+@([^@\s]+\.[^@\s]+)$/.exec(e);
+  return !!m && !RESERVED.test(m[1]);
+}
+
 async function recipients(): Promise<string[]> {
   // user ids in team-creation order (a user with several teams counts once, at their first)
   const order: string[] = [];
@@ -85,7 +93,7 @@ async function recipients(): Promise<string[]> {
   const dup = new Set<string>();
   for (const id of order) {
     const e = emails.get(id);
-    if (e && !dup.has(e)) { dup.add(e); out.push(e); }
+    if (e && deliverable(e) && !dup.has(e)) { dup.add(e); out.push(e); }
   }
   return out;
 }
