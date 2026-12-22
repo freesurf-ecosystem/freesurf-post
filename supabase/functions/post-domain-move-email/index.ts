@@ -39,6 +39,8 @@ const RESEND_KEY = Deno.env.get("RESEND_API_KEY");
 const FROM = Deno.env.get("DOMAIN_MOVE_FROM") || "FreeSurf Post <support@freesurf.tools>";
 const REPLY_TO = "support@freesurf.tools";
 const SUBJECT = "FreeSurf Post has a new address: post.free.surf";
+// The day post.freesurf.tools starts redirecting (after the last batch). Used when a request gives no "date".
+const DEFAULT_DATE = "Wednesday, December 23";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, null, 2), { status, headers: { "Content-Type": "application/json" } });
@@ -92,7 +94,7 @@ function message(to: string, date: string) {
   const text = [
     `FreeSurf Post is moving to a shorter address: post.free.surf. From ${date}, post.freesurf.tools will take you to our new site.`,
     "",
-    "What you need to do: sign in once at https://post.free.surf. Your scheduled posts, connected accounts and credits are all there, and you won't need to reconnect anything. The mobile app isn't affected.",
+    "What you need to do: sign in once at https://post.free.surf with the same email and password you use now. If you sign in with Google, just choose Google again; there's no password to retype. Your scheduled posts, connected social accounts and credits are all still there, and you won't need to reconnect anything. The mobile app isn't affected.",
     "",
     "Questions? Just reply to this email.",
     "",
@@ -104,7 +106,8 @@ function message(to: string, date: string) {
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f6f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1f;">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;line-height:1.6;font-size:16px;">
 <p style="margin:0 0 16px;">FreeSurf Post is moving to a shorter address: <strong>post.free.surf</strong>. From ${date}, post.freesurf.tools will take you to our new site.</p>
-<p style="margin:0 0 24px;"><strong>What you need to do:</strong> sign in once at post.free.surf. Your scheduled posts, connected accounts and credits are all there, and you won't need to reconnect anything. The mobile app isn't affected.</p>
+<p style="margin:0 0 24px;"><strong>What you need to do:</strong> sign in once at post.free.surf with the same email and password you use now. If you sign in with Google, just choose Google again; there's no password to retype.</p>
+<p style="margin:0 0 24px;">Your scheduled posts, connected social accounts and credits are all still there, and you won't need to reconnect anything. The mobile app isn't affected.</p>
 <p style="margin:0 0 24px;"><a href="https://post.free.surf" style="display:inline-block;background:#1a1a1f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Sign in at post.free.surf</a></p>
 <p style="margin:0 0 8px;">Questions? Just reply to this email.</p>
 <p style="margin:0;">FreeSurf</p>
@@ -160,7 +163,7 @@ Deno.serve(async (req) => {
     }
 
     if (!RESEND_KEY) return json({ error: "Set RESEND_API_KEY under Edge Functions → Secrets" }, 500);
-    if (!body.date) return json({ error: 'Give "date", as it should read in the email, e.g. "Friday, December 19"' }, 400);
+    if (!body.date) body.date = DEFAULT_DATE;
 
     if (body.mode === "test") {
       if (!body.to) return json({ error: 'Give "to"' }, 400);
