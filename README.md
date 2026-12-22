@@ -2,7 +2,7 @@
 
 **Schedule once, publish everywhere.** A free, open-source social media scheduler for
 freelancers, creators, and small businesses — compose a post once and send it to X, Bluesky,
-LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube, and more from one dashboard or API.
+LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube and Pinterest from one dashboard or API.
 
 FreeSurf Post is built by [FreeSurf](https://free.surf) for people who post the same update to
 many platforms and don't want to pay $6–$99/month for tools like Buffer or Hootsuite.
@@ -41,10 +41,15 @@ integrations and API keys keep working without changes.
 
 ## Supported platforms
 
-Bluesky, X (Twitter), LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube, Reddit,
-Pinterest, Slack, Discord, and Google Business — 13 integrations via Bundle.social, with
-direct platform adapters being built over time. Some platforms require a selected
-page/channel or provider approval before publishing.
+**9 social networks:** Bluesky, X (Twitter), LinkedIn, Facebook, Instagram, Threads, TikTok,
+YouTube and Pinterest.
+
+**Team chat:** Slack and Discord channels (posted to by channel ID).
+
+**In progress:** Reddit and Google Business (shown in the composer but not yet enabled).
+
+Publishing runs through Bundle.social today, with direct platform adapters being built over
+time. Some platforms need a selected page, channel or board before publishing.
 
 ## Project structure
 
