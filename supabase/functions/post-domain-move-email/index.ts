@@ -7,7 +7,8 @@
 // Keys stay in Supabase: SUPABASE_URL and the secret key are built in;
 // RESEND_API_KEY must be set under Edge Functions → Secrets.
 //
-// Deploy with "Verify JWT" off. Call it with the project's secret key in the
+// Deploy with "Verify JWT" off. Auth: set a DOMAIN_MOVE_TOKEN secret (any long random string) and send
+// it in the header x-send-token. (Or the project's secret key in the
 // header Authorization: Bearer sb_secret_... Request bodies:
 //   {"mode":"count"}
 //   {"mode":"test","to":"you@example.com","date":"Friday, December 19"}
@@ -133,8 +134,20 @@ Deno.serve(async (req) => {
   // and the gateway wants sb_ keys in apikey.
   const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   const apikey = (req.headers.get("apikey") || "").trim();
-  if (!SERVICE_KEY) return json({ error: "No secret key available: add DOMAIN_MOVE_SECRET_KEY under Edge Functions → Secrets" }, 500);
-  if (bearer !== SERVICE_KEY && apikey !== SERVICE_KEY) return json({ error: "Secret key required (send it in the apikey header)" }, 401);
+  // Simplest: a password of your own in a custom header (secret DOMAIN_MOVE_TOKEN, header x-send-token).
+  // Nothing in Supabase's gateway or Test panel touches a custom header.
+  const ownToken = Deno.env.get("DOMAIN_MOVE_TOKEN");
+  const sent = (req.headers.get("x-send-token") || "").trim();
+  const ok = (ownToken && sent === ownToken) || (!!SERVICE_KEY && (bearer === SERVICE_KEY || apikey === SERVICE_KEY));
+  if (!ok) {
+    // Say what kind of key arrived, never the key itself.
+    const kind = (k: string) => !k ? "none" : k.startsWith("sb_secret_") ? "secret key" : k.startsWith("sb_publishable_") ? "publishable key" : k.startsWith("eyJ") ? "JWT" : "other";
+    return json({
+      error: "Not authorised",
+      fix: ownToken ? "Send header x-send-token with the DOMAIN_MOVE_TOKEN value" : "Add a DOMAIN_MOVE_TOKEN secret, then send it in header x-send-token",
+      received: { "x-send-token": sent ? "present" : "none", apikey: kind(apikey), authorization: kind(bearer) },
+    }, 401);
+  }
   if (req.method !== "POST") return json({ error: "POST a JSON body; see the top of the function" }, 405);
 
   let body: { mode?: string; to?: string; date?: string; from?: number; count?: number };
