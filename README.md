@@ -4,11 +4,12 @@
 freelancers, creators, and small businesses — compose a post once and send it to X, Bluesky,
 LinkedIn, Facebook, Instagram, Threads, TikTok, YouTube, and more from one dashboard or API.
 
-FreeSurf Post is built by [FreeSurf](https://freesurf.tools) for people who post the same update to
+FreeSurf Post is built by [FreeSurf](https://free.surf) for people who post the same update to
 many platforms and don't want to pay $6–$99/month for tools like Buffer or Hootsuite.
 
-- Web app: [post.freesurf.tools](https://post.freesurf.tools)
-- API base: [post.freesurf.tools](https://post.freesurf.tools)
+- Website: [free.surf/post](https://free.surf/post)
+- Web app: [post.free.surf](https://post.free.surf)
+- API base: `https://post.freesurf.tools` (unchanged; see [the API reference](https://free.surf/post/llms.txt))
 - Android: [Google Play](https://play.google.com/store/apps/details?id=tools.freesurf.post)
 - License: MIT
 
@@ -32,10 +33,11 @@ many platforms and don't want to pay $6–$99/month for tools like Buffer or Hoo
 
 ## Try it
 
-Visit [post.freesurf.tools](https://post.freesurf.tools), sign in, connect your accounts, and start posting.
+Visit [post.free.surf](https://post.free.surf), sign in, connect your accounts, and start posting.
 
-The API reference lives at [post.freesurf.tools/llms.txt](https://post.freesurf.tools/llms.txt).
-`post.freesurf.tools` is both the canonical web app and the API host.
+The API reference lives at [free.surf/post/llms.txt](https://free.surf/post/llms.txt). The web app
+moved to `post.free.surf` in December 2026; the API stays on `post.freesurf.tools`, so existing
+integrations and API keys keep working without changes.
 
 ## Supported platforms
 
@@ -82,5 +84,5 @@ MIT — see [LICENSE](./LICENSE).
 
 ---
 
-Part of the [FreeSurf](https://freesurf.tools) ecosystem — free, open-source tools for
+Part of the [FreeSurf](https://free.surf) ecosystem — free, open-source tools for
 independent workers.
