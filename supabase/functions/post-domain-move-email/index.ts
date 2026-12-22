@@ -9,7 +9,7 @@
 //
 // Deploy with "Verify JWT" off. Auth: set a DOMAIN_MOVE_TOKEN secret (any long random string) and send
 // it in the header x-send-token. (Or the project's secret key in the
-// header Authorization: Bearer sb_secret_... Request bodies:
+// header apikey or Authorization: Bearer ...) Request bodies:
 //   {"mode":"count"}
 //   {"mode":"test","to":"you@example.com","date":"Friday, December 19"}
 //   {"mode":"send","date":"Friday, December 19","from":0,"count":100}
