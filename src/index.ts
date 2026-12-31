@@ -6,7 +6,7 @@ import { buildAuthorizeUrl, completeLinkedInOAuth, LINKEDIN_MEMBER_SCOPE } from 
 import { postToFacebook, getFacebookMetrics } from "./platforms/facebook";
 import { postToInstagram, getInstagramMetrics } from "./platforms/instagram";
 import { postToTikTok, getTikTokMetrics } from "./platforms/tiktok";
-import { postToX, deleteFromX, getXMetrics, fetchXMetrics } from "./platforms/x";
+import { getXMetrics, fetchXMetrics } from "./platforms/x";
 import { postToThreads, getThreadsMetrics } from "./platforms/threads";
 import { postToPinterest } from "./platforms/pinterest";
 import { postToYouTube } from "./platforms/youtube";
@@ -3346,45 +3346,38 @@ async function handleImportedPosts(
 }
 
 /**
- * True when the deployment has direct X credentials (env vars or per-user BYOK),
- * so we prefer our own adapter over Bundle and can migrate off Bundle gradually.
+ * QUARANTINE: the only gate to posting straight to a platform instead of through
+ * Bundle. Bundle keeps users apart by team; our own adapters have no such wall,
+ * so a direct post needs BOTH the app-review account AND that user's own stored
+ * login. Never let a server-wide credential (an env secret) satisfy this: it
+ * would publish one user's post on someone else's account.
+ * X has no direct posting at all: every X post goes through the user's Bundle team.
+ * Check with: node checks/no-shared-logins.mjs
  */
-function hasDirectXCreds(env: Env, userTokens: PlatformToken[]): boolean {
-  if (env.X_CONSUMER_KEY && env.X_CONSUMER_KEY_SECRET && env.X_ACCESS_TOKEN && env.X_ACCESS_TOKEN_SECRET) {
-    return true;
-  }
-  return userTokens.some((t) => t.platform === "x" && (t.metadata as any)?.consumer_key);
-}
-
-/**
- * True when a direct (non-Bundle) adapter is actually configured for a platform,
- * either via env vars or a per-user stored token. Used to decide whether to fall
- * back to a direct adapter when the Bundle post fails (vs surfacing Bundle's error).
- */
-function hasDirectCreds(platform: Platform, env: Env, userTokens: PlatformToken[]): boolean {
-  if (platform === "x") return hasDirectXCreds(env, userTokens);
+function canPostDirect(
+  platform: Platform,
+  user: { sub: string; email?: string },
+  env: Env,
+  userTokens: PlatformToken[]
+): boolean {
+  if (!isReviewerUser(user, env)) return false;
   const token = findToken(userTokens, platform);
+  if (!token?.access_token) return false;
+  const meta = (token.metadata || {}) as any;
   switch (platform) {
     case "bluesky":
-      // Only use the direct adapter when this specific user has set an app
-      // password. The shared BLUESKY_HANDLE/BLUESKY_PASSWORD env secrets must
-      // not make every user's posts go through one handle — Bundle-connected
-      // accounts should post via Bundle.
-      return Boolean(token?.platform_handle && token?.access_token);
+      return Boolean(token.platform_handle);
     case "linkedin":
-      return Boolean((token?.access_token && token?.platform_user_id) || (env.LINKEDIN_ACCESS_TOKEN && env.LINKEDIN_AUTHOR));
-    case "facebook":
-      return Boolean((token?.access_token && (token?.metadata as any)?.page_id) || (env.FACEBOOK_ACCESS_TOKEN && env.FACEBOOK_PAGE_ID));
-    case "instagram":
-      return Boolean((token?.access_token && (token?.metadata as any)?.ig_user_id) || (env.INSTAGRAM_ACCESS_TOKEN && env.INSTAGRAM_USER_ID));
     case "tiktok":
-      return Boolean((token?.access_token && token?.platform_user_id) || (env.TIKTOK_ACCESS_TOKEN && env.TIKTOK_OPEN_ID));
     case "threads":
-      return Boolean((token?.access_token && token?.platform_user_id) || (env.THREADS_ACCESS_TOKEN && env.THREADS_USER_ID));
-    case "pinterest":
-      return Boolean(token?.access_token && (token?.metadata as any)?.board_id);
     case "youtube":
-      return Boolean(token?.access_token && token?.platform_user_id);
+      return Boolean(token.platform_user_id);
+    case "facebook":
+      return Boolean(meta.page_id);
+    case "instagram":
+      return Boolean(meta.ig_user_id);
+    case "pinterest":
+      return Boolean(meta.board_id);
     default:
       return false;
   }
@@ -3412,7 +3405,7 @@ function minuteStamp(): string {
  * monthly allowance at scheduling/creation time, so both endpoints must check.
  */
 async function enforcePostQuota(
-  user: { sub: string },
+  user: { sub: string; email?: string },
   env: Env,
   platforms: Platform[],
   teamId: string | undefined,
@@ -3495,23 +3488,20 @@ async function enforcePostQuota(
   // 5. Per-platform + per-account monthly
   const accountScope = encodeURIComponent(`${user.sub}:${teamId || team || "default"}`);
   for (const platform of platforms) {
-    const directX = platform === "x" && hasDirectXCreds(env, userTokens);
-    if (!directX) {
-      const platKey = `rate:plat:${month}:${platform}:${user.sub}`;
-      const platCount = await getCounter(store, platKey);
-      if (platCount >= limits.perMonthPerPlatformPerUser) {
-        return rateLimitResponse(
-          `${platform} monthly limit reached (${limits.perMonthPerPlatformPerUser} posts/mo).`,
-          {
-            kind: "per_month_platform",
-            scope: "platform",
-            value: limits.perMonthPerPlatformPerUser,
-            window: "month",
-            platform,
-          },
-          origin
-        );
-      }
+    const platKey = `rate:plat:${month}:${platform}:${user.sub}`;
+    const platCount = await getCounter(store, platKey);
+    if (platCount >= limits.perMonthPerPlatformPerUser) {
+      return rateLimitResponse(
+        `${platform} monthly limit reached (${limits.perMonthPerPlatformPerUser} posts/mo).`,
+        {
+          kind: "per_month_platform",
+          scope: "platform",
+          value: limits.perMonthPerPlatformPerUser,
+          window: "month",
+          platform,
+        },
+        origin
+      );
     }
 
     const acctKey = `rate:acct:${month}:${platform}:${accountScope}`;
@@ -3536,7 +3526,7 @@ async function enforcePostQuota(
 
 /** Increment the daily/monthly/user/account/global counters after creation. */
 async function recordPostQuota(
-  user: { sub: string },
+  user: { sub: string; email?: string },
   env: Env,
   platforms: Platform[],
   teamId: string | undefined,
@@ -3556,11 +3546,8 @@ async function recordPostQuota(
   const globalKey = `rate:global:${month}`;
 
   for (const platform of platforms) {
-    const directX = platform === "x" && hasDirectXCreds(env, userTokens);
-    if (!directX) {
-      const platKey = `rate:plat:${month}:${platform}:${user.sub}`;
-      await incrementCounter(store, platKey, 60 * 86400);
-    }
+    const platKey = `rate:plat:${month}:${platform}:${user.sub}`;
+    await incrementCounter(store, platKey, 60 * 86400);
 
     const acctKey = `rate:acct:${month}:${platform}:${accountScope}`;
     await incrementCounter(store, acctKey, 60 * 86400);
@@ -3702,7 +3689,7 @@ async function handlePost(
         !bundleConfigured ||
         (platform === "bluesky"
           ? blueskyDirect && directSupportsMedia && directMediaOk
-          : hasDirectCreds(platform, env, userTokens) &&
+          : canPostDirect(platform, user, env, userTokens) &&
             directSupportsMedia &&
             directMediaOk);
 
@@ -3724,7 +3711,7 @@ async function handlePost(
       // Only fall back to a direct adapter when one is actually configured;
       // otherwise surface the real Bundle error instead of a misleading
       // "X not connected". (Bluesky skips this fallback when Bundle is set up.)
-      if (platform !== "bluesky" && directSupportsMedia && hasDirectCreds(platform, env, userTokens)) {
+      if (platform !== "bluesky" && directSupportsMedia && canPostDirect(platform, user, env, userTokens)) {
         return { ...(await postToPlatform(platform, text, env, mediaIds, body.replyTo, userTokens)), via: "direct" as const };
       }
       return { ...providerResult, via: "bundle" as const };
@@ -3815,43 +3802,43 @@ async function postToPlatform(
   replyTo?: string,
   userTokens?: PlatformToken[]
 ): Promise<PlatformPostResult> {
-  // Try per-user token first, fall back to env vars
+  // Only the caller's own stored login. No env fallback: see canPostDirect.
   const token = userTokens ? findToken(userTokens, platform) : null;
 
   switch (platform) {
     case "bluesky": {
-      const handle = token?.platform_handle || env.BLUESKY_HANDLE;
-      const password = token?.access_token || env.BLUESKY_PASSWORD;
+      const handle = token?.platform_handle;
+      const password = token?.access_token;
       if (!handle || !password) return { platform, success: false, error: "Bluesky not connected" };
       return postToBluesky(text, handle, password, mediaUrls);
     }
     case "linkedin": {
-      const accessToken = token?.access_token || env.LINKEDIN_ACCESS_TOKEN;
-      const author = token?.platform_user_id || env.LINKEDIN_AUTHOR;
+      const accessToken = token?.access_token;
+      const author = token?.platform_user_id;
       if (!accessToken || !author) return { platform, success: false, error: "LinkedIn not connected" };
       return postToLinkedIn(text, accessToken, author, mediaUrls?.[0]);
     }
     case "facebook": {
-      const accessToken = token?.access_token || env.FACEBOOK_ACCESS_TOKEN;
-      const pageId = (token?.metadata as any)?.page_id || env.FACEBOOK_PAGE_ID;
+      const accessToken = token?.access_token;
+      const pageId = (token?.metadata as any)?.page_id;
       if (!accessToken || !pageId) return { platform, success: false, error: "Facebook not connected" };
       return postToFacebook(text, accessToken, pageId, mediaUrls?.[0]);
     }
     case "instagram": {
-      const accessToken = token?.access_token || env.INSTAGRAM_ACCESS_TOKEN;
-      const igUserId = (token?.metadata as any)?.ig_user_id || env.INSTAGRAM_USER_ID;
+      const accessToken = token?.access_token;
+      const igUserId = (token?.metadata as any)?.ig_user_id;
       if (!accessToken || !igUserId) return { platform, success: false, error: "Instagram not connected" };
       return postToInstagram(text, accessToken, igUserId, mediaUrls);
     }
     case "tiktok": {
-      const accessToken = token?.access_token || env.TIKTOK_ACCESS_TOKEN;
-      const openId = token?.platform_user_id || env.TIKTOK_OPEN_ID;
+      const accessToken = token?.access_token;
+      const openId = token?.platform_user_id;
       if (!accessToken || !openId) return { platform, success: false, error: "TikTok not connected" };
       return postToTikTok(text, accessToken, openId, mediaUrls);
     }
     case "threads": {
-      const accessToken = token?.access_token || env.THREADS_ACCESS_TOKEN;
-      const userId = (token?.metadata as any)?.threads_user_id || env.THREADS_USER_ID;
+      const accessToken = token?.access_token;
+      const userId = (token?.metadata as any)?.threads_user_id;
       if (!accessToken || !userId) return { platform, success: false, error: "Threads not connected" };
       return postToThreads(text, accessToken, userId, mediaUrls);
     }
@@ -3875,16 +3862,8 @@ async function postToPlatform(
       }
       return postToYouTube(text, accessToken, channelId, mediaUrls?.[0]);
     }
-    case "x": {
-      // Direct X via own OAuth 1.0a keys (env vars or per-user BYOK metadata).
-      const consumerKey = (token?.metadata as any)?.consumer_key || env.X_CONSUMER_KEY;
-      const consumerSecret = (token?.metadata as any)?.consumer_secret || env.X_CONSUMER_KEY_SECRET;
-      const accessToken = token?.access_token || env.X_ACCESS_TOKEN;
-      const accessSecret = (token?.metadata as any)?.access_secret || env.X_ACCESS_TOKEN_SECRET;
-      if (!consumerKey || !consumerSecret || !accessToken || !accessSecret)
-        return { platform, success: false, error: "X not configured — OAuth 1.0a keys required (env vars or BYOK)" };
-      return postToX(text, consumerKey, consumerSecret, accessToken, accessSecret, replyTo);
-    }
+    case "x":
+      return { platform, success: false, error: "X posts go through your connected account. Reconnect X in Accounts and try again." };
 
     default:
       return { platform, success: false, error: `Unknown platform: ${platform}` };
@@ -4594,24 +4573,7 @@ async function handleReply(
   try { body = (await request.json()) as any; } catch { return errorResponse("Invalid JSON", 400, origin); }
   if (!body.text?.trim()) return errorResponse("Text required", 400, origin);
 
-  if (body.platform === "bluesky" && env.BLUESKY_HANDLE && env.BLUESKY_PASSWORD) {
-    try {
-      const session = await createBlueskySession(env.BLUESKY_HANDLE, env.BLUESKY_PASSWORD);
-      const parentUri = `at://${session.did}/app.bsky.feed.post/${body.postId}`;
-      const now = new Date().toISOString();
-      const res = await fetch("https://bsky.social/xrpc/com.atproto.repo.createRecord", {
-        method: "POST", headers: { Authorization: `Bearer ${session.accessJwt}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ repo: session.did, collection: "app.bsky.feed.post",
-          record: { $type: "app.bsky.feed.post", text: body.text, createdAt: now,
-            reply: { root: { uri: parentUri, cid: "" }, parent: { uri: parentUri, cid: "" } } } }),
-      });
-      const data = (await res.json()) as any;
-      if (!res.ok) return errorResponse("Reply failed", 500, origin);
-      return json({ id: data.uri?.split("/").pop(), platform: "bluesky" }, 201, headers);
-    } catch { return errorResponse("Reply failed", 500, origin); }
-  }
-
-  // All other platforms: proxy to Bundle's comment create endpoint
+  // Every platform: proxy to Bundle's comment create endpoint
   // (POST /api/v1/comment/). Contract per Bundle docs: internalPostId (or
   // importedPostId), socialAccountTypes[], data.{PLATFORM}.text, title, and
   // status SCHEDULED + postDate to publish immediately.
@@ -6459,15 +6421,10 @@ async function handleCron(env: Env): Promise<Response> {
                 platform, queuedPost.text, env, media, bundleTeamId, undefined, storedTargets, titles, platformOptions, firstComment
               );
               if (providerResult.success) return { ...providerResult, via: "bundle" as const };
-              // Only fall back to a direct adapter when media is single (the
-              // direct adapters don't publish carousels yet) and creds exist;
-              // otherwise surface the real Bundle error.
-              if (media.length <= 1 && hasDirectCreds(platform, env, [])) {
-                return { ...(await postToPlatform(platform, queuedPost.text, env, mediaIds)), via: "direct" as const };
-              }
+              // Scheduled posts never go direct (see canPostDirect): show Bundle's error.
               return { ...providerResult, via: "bundle" as const };
             }
-            return { ...(await postToPlatform(platform, queuedPost.text, env, mediaIds)), via: "direct" as const };
+            return { platform, success: false, error: "This post has no posting team, so nothing was published. Pick a team and schedule it again." };
           })
         );
 
