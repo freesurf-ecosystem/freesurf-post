@@ -1247,6 +1247,7 @@ function updateDisclosures(platforms) {
   const tiktok = platforms.includes("tiktok");
   panel.classList.toggle("hidden", !aiPlatforms.length);
   $("#opt-tiktok-brand-wrap")?.classList.toggle("hidden", !tiktok);
+  $("#opt-tiktok-draft-wrap")?.classList.toggle("hidden", !tiktok);
   $("#opt-made-for-kids-wrap")?.classList.toggle("hidden", !platforms.includes("youtube"));
   updateMusicPanel(platforms);
 }
@@ -1562,6 +1563,9 @@ function collectPlatformOptions() {
   if ($("#opt-tiktok-brand")?.checked && platforms.includes("tiktok")) {
     opts.tiktok = { ...(opts.tiktok || {}), isOrganicBrandContent: true };
   }
+  if ($("#opt-tiktok-draft")?.checked && platforms.includes("tiktok")) {
+    opts.tiktok = { ...(opts.tiktok || {}), uploadToDraft: true };
+  }
 
   // YouTube thumbnail (long-form video cover). The URL is resolved during the
   // upload phase and stored in youtubeThumbnailUrl.
@@ -1629,9 +1633,21 @@ function collectPlatformOptions() {
   return opts;
 }
 
+/** True when the TikTok copy should go to the account's drafts instead of being published. */
+function wantsTikTokDraft(platforms) {
+  return platforms.includes("tiktok") && Boolean($("#opt-tiktok-draft")?.checked);
+}
+
+/** TikTok drafts take one video. Checked before uploading so nobody waits for an error. */
+function tiktokDraftProblem(platforms) {
+  if (!wantsTikTokDraft(platforms) || (uploadedMedia.length === 1 && uploadedMedia[0].type === "video")) return "";
+  return "TikTok drafts need exactly one video. Attach one video, or untick \"send to drafts\".";
+}
+
 function resetDisclosures() {
   const ai = $("#opt-ai-generated"); if (ai) ai.checked = false;
   const br = $("#opt-tiktok-brand"); if (br) br.checked = false;
+  const draft = $("#opt-tiktok-draft"); if (draft) draft.checked = false;
   document.querySelectorAll('input[name="video-format"]').forEach((el) => { el.checked = false; });
   const share = $("#opt-share-to-feed");
   if (share) { share.checked = true; delete share.dataset.userTouched; }
@@ -1724,6 +1740,9 @@ btnPost.addEventListener("click", async () => {
     }
   }
 
+  const draftProblem = tiktokDraftProblem(platforms);
+  if (draftProblem) { showFeedback(draftProblem, "error"); return; }
+
   btnPost.disabled = true;
   btnPost.textContent = "Posting…";
   clearFeedback();
@@ -1772,12 +1791,13 @@ btnPost.addEventListener("click", async () => {
               : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
             }
           </span>
-          <span><strong>${r.platform}</strong>: ${r.success ? (r.postUrl ? `<a href="${r.postUrl}" target="_blank">View →</a>` : "Posted") : r.error}</span>
+          <span><strong>${r.platform}</strong>: ${r.success ? (r.postUrl ? `<a href="${r.postUrl}" target="_blank">View →</a>` : r.draft ? "Sent to drafts. Look for it in the TikTok app; it can take minutes to hours." : "Posted") : r.error}</span>
         </div>`;
       }
+      const drafts = results.filter((r) => r.success && r.draft).length;
       const ok = results.filter((r) => r.success).length;
       const fail = results.filter((r) => !r.success).length;
-      showFeedback(fail === 0 ? `Posted to ${ok} platform(s)!` : `${ok} OK, ${fail} failed.`, fail === 0 ? "success" : "warning");
+      showFeedback(fail === 0 ? (drafts === ok ? "Sent to TikTok drafts. Nothing was published." : drafts ? `Posted to ${ok - drafts} platform(s), and sent to TikTok drafts.` : `Posted to ${ok} platform(s)!`) : `${ok} OK, ${fail} failed.`, fail === 0 ? "success" : "warning");
       feedback.insertAdjacentHTML("beforeend", `<div class="feedback-results">${html}</div>`);
       textarea.value = "";
       uploadedMedia = [];
@@ -1820,6 +1840,9 @@ $("#btn-schedule-compose")?.addEventListener("click", async () => {
       return;
     }
   }
+
+  const draftProblem = tiktokDraftProblem(platforms);
+  if (draftProblem) { showFeedback(draftProblem, "error"); return; }
 
   const timeEl = $("#compose-sched-time");
   let scheduledAt = timeEl?.value;
@@ -1868,7 +1891,7 @@ $("#btn-schedule-compose")?.addEventListener("click", async () => {
       body: JSON.stringify({ platforms, text, scheduledAt: iso, teamId: $("#post-team")?.value || undefined, mediaUrls: uploadIds.length ? uploadIds : undefined, media: mediaRefs.length ? mediaRefs : undefined, platformTargets: collectPlatformTargets(), platformOptions: collectPlatformOptions(), titles: collectTitles(), firstComment: collectFirstComment() }),
     });
     if (res.ok) {
-      showFeedback(`Scheduled for ${new Date(iso).toLocaleString()}`, "success");
+      showFeedback(`Scheduled for ${new Date(iso).toLocaleString()}${wantsTikTokDraft(platforms) ? ". TikTok will go to your drafts, not be published." : ""}`, "success");
       textarea.value = "";
       if (timeEl) timeEl.value = "";
       uploadedMedia = [];
@@ -3214,7 +3237,7 @@ if (btnSaveDraft) {
       });
       
       if (res.ok) {
-        showFeedback("Draft saved!", "success");
+        showFeedback(wantsTikTokDraft(platforms) ? "Saved in FreeSurf Post, not sent to TikTok. When you load it, attach the video and tick \"send to drafts\" again." : "Draft saved!", "success");
       } else {
         const data = await res.json();
         showFeedback(data.error || "Failed to save draft.", "error");
@@ -4393,7 +4416,7 @@ function renderRecentPosts() {
       const delivery = r.status === "ERROR"
         ? pill(`Failed${r.error ? `: ${escapeHtml(r.error)}` : ""}`, "var(--error)")
         : r.status === "POSTED"
-          ? pill("Live", "var(--success)")
+          ? (r.draft ? pill("Sent to drafts", "#2563eb") : pill("Live", "var(--success)"))
           : r.status === "PROCESSING" || r.status === "REVIEW"
             ? pill(r.status === "REVIEW" ? "Review" : "Processing", "#d97706")
             : r.status === "SCHEDULED"

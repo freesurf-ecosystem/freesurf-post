@@ -788,6 +788,11 @@ async function handleApi(
     return handlePost(request, env, origin, h);
   }
 
+  // --- POST /api/drafts/tiktok — send to TikTok drafts, never publishes ---
+  if (url.pathname === "/api/drafts/tiktok" && request.method === "POST") {
+    return handleTikTokDraft(request, env, origin, h);
+  }
+
   // --- GET /api/metrics/:platform/:postId ---
   const metricsMatch = url.pathname.match(/^\/api\/metrics\/([a-z]+)\/(.+)$/);
   if (metricsMatch && request.method === "GET") {
@@ -3579,6 +3584,43 @@ async function recordPostQuota(
 }
 
 /**
+ * POST /api/drafts/tiktok — Send one video to the connected account's TikTok
+ * drafts. Same auth, quotas and team rules as /api/post; the user finishes and
+ * publishes it in the TikTok app.
+ */
+async function handleTikTokDraft(
+  request: Request,
+  env: Env,
+  origin: string,
+  headers: Record<string, string>
+): Promise<Response> {
+  let body: any;
+  try { body = await request.json(); } catch { return errorResponse("Invalid JSON body", 400, origin); }
+  if (!body || typeof body !== "object") return errorResponse("Invalid JSON body", 400, origin);
+  if (!isSingleVideo(normalizeMediaRefs(body.mediaUrls, body.media))) {
+    return errorResponse("A TikTok draft needs exactly one video: pass its uploadId in mediaUrls", 400, origin);
+  }
+  const post = {
+    platforms: ["tiktok"],
+    text: body.text,
+    team: body.team,
+    teamId: body.teamId,
+    mediaUrls: body.mediaUrls,
+    media: body.media,
+    platformOptions: {
+      tiktok: {
+        uploadToDraft: true,
+        ...(body.isAiGenerated === true ? { isAiGenerated: true } : {}),
+        ...(body.isOrganicBrandContent === true ? { isOrganicBrandContent: true } : {}),
+      },
+    },
+  };
+  const forwarded = new Headers(request.headers);
+  forwarded.delete("Content-Length");
+  return handlePost(new Request(request.url, { method: "POST", headers: forwarded, body: JSON.stringify(post) }), env, origin, headers);
+}
+
+/**
  * POST /api/post — Post to one or more platforms.
  */
 async function handlePost(
@@ -3704,13 +3746,17 @@ async function handlePost(
         platform === "bluesky" &&
         isReviewerUser(user, env) &&
         Boolean((findToken(userTokens, "bluesky")?.metadata as any)?.connection === "direct");
-      const preferDirect =
+      const tiktokDraft = wantsTikTokDraft(platform, body.platformOptions);
+      if (tiktokDraft && !bundleConfigured) {
+        return { platform, success: false, error: "TikTok drafts aren't available right now. Nothing was published." };
+      }
+      const preferDirect = !tiktokDraft && (
         !bundleConfigured ||
         (platform === "bluesky"
           ? blueskyDirect && directSupportsMedia && directMediaOk
           : canPostDirect(platform, user, env, userTokens) &&
             directSupportsMedia &&
-            directMediaOk);
+            directMediaOk));
 
       if (preferDirect) {
         return { ...(await postToPlatform(platform, text, env, mediaIds, body.replyTo, userTokens)), via: "direct" as const };
@@ -3730,7 +3776,7 @@ async function handlePost(
       // Only fall back to a direct adapter when one is actually configured;
       // otherwise surface the real Bundle error instead of a misleading
       // "X not connected". (Bluesky skips this fallback when Bundle is set up.)
-      if (platform !== "bluesky" && directSupportsMedia && canPostDirect(platform, user, env, userTokens)) {
+      if (!tiktokDraft && platform !== "bluesky" && directSupportsMedia && canPostDirect(platform, user, env, userTokens)) {
         return { ...(await postToPlatform(platform, text, env, mediaIds, body.replyTo, userTokens)), via: "direct" as const };
       }
       return { ...providerResult, via: "bundle" as const };
@@ -3916,6 +3962,21 @@ function extractBundleExternalId(data: any, bsPlatform: string): string | undefi
   return undefined;
 }
 
+/** A TikTok draft must never be published. Our own TikTok adapter can only post
+ *  publicly, so drafts always go through Bundle, with no fallback. */
+function wantsTikTokDraft(platform: string, options?: Record<string, Record<string, unknown>>): boolean {
+  if (platform !== "tiktok" || !options || typeof options !== "object") return false;
+  // Forgive "TikTok" or "TIKTOK" as the key and "true" as the value: a missed flag would publish.
+  return Object.entries(options).some(([key, value]) =>
+    key.toLowerCase() === "tiktok" && ![undefined, null, false, "false", 0, ""].includes(value?.uploadToDraft as any));
+}
+
+const TIKTOK_DRAFT_VIDEO_ONLY = "TikTok drafts need exactly one video. Nothing was published.";
+function isSingleVideo(media: MediaRef[]): boolean {
+  // An id sent without a type goes out as a video, so only a known image is refused.
+  return media.length === 1 && mediaKind(media[0]) !== "image";
+}
+
 /**
  * Post via Bundle.social as fallback when direct platform keys aren't available.
  * Maps our platform names to Bundle.social's platform format.
@@ -4033,6 +4094,12 @@ async function postViaProvider(
   }
 
   if (platform === "tiktok") {
+    if (wantsTikTokDraft(platform, platformOptions)) {
+      if (!isSingleVideo(media)) return { platform, success: false, error: TIKTOK_DRAFT_VIDEO_ONLY };
+      platformData.uploadToDraft = true;
+    } else {
+      delete platformData.uploadToDraft;
+    }
     // TikTok only auto-adds music to photo posts; Bundle rejects the flag on
     // videos, so drop it there instead of failing the whole post.
     if (platformData.type !== "IMAGE") delete platformData.autoAddMusic;
@@ -4054,7 +4121,7 @@ async function postViaProvider(
     };
     // Bundle supports a "first comment" as a top-level field on the post itself
     // (an object keyed by platform) — it posts right after the post publishes.
-    if (firstComment && FIRST_COMMENT_PLATFORMS.has(platform)) {
+    if (firstComment && FIRST_COMMENT_PLATFORMS.has(platform) && !wantsTikTokDraft(platform, platformOptions)) {
       postPayload.firstComment = { [bsPlatform]: firstComment };
     }
     const res = await fetch("https://api.bundle.social/api/v1/post", {
@@ -4115,6 +4182,7 @@ async function postViaProvider(
     return {
       platform,
       success: true,
+      ...(wantsTikTokDraft(platform, platformOptions) ? { draft: true } : {}),
       postId: data.id,
       externalId,
       postUrl,
@@ -4154,6 +4222,9 @@ async function handleSchedule(
     if (mediaError) return errorResponse(mediaError, 400, origin);
     if (!text && TEXT_REQUIRED_PLATFORMS[platform]) {
       return errorResponse(`${TEXT_REQUIRED_PLATFORMS[platform]} requires text content.`, 400, origin);
+    }
+    if (wantsTikTokDraft(platform, (body as any).platformOptions) && !isSingleVideo(media)) {
+      return errorResponse("TikTok drafts need exactly one video.", 400, origin);
     }
   }
 
@@ -5617,6 +5688,11 @@ async function handleAddToQueue(
 
   if (!body.platforms || !Array.isArray(body.platforms) || body.platforms.length === 0) {
     return errorResponse("At least one platform is required", 400, origin);
+  }
+
+  // The queue keeps no per-platform options, so a draft request here would end up published.
+  if (body.platforms.some((p) => wantsTikTokDraft(p, (body as any).platformOptions))) {
+    return errorResponse("The queue can't send TikTok drafts. Use /api/schedule or /api/drafts/tiktok.", 400, origin);
   }
 
   const scheduleTime = body.scheduleTime ? new Date(body.scheduleTime) : null;

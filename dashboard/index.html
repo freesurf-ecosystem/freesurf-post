@@ -407,6 +407,7 @@
                   <span class="form-label" style="margin-bottom:2px;">Disclosures</span>
                   <label class="auth-checkbox"><input type="checkbox" id="opt-ai-generated" /> Mark content as AI-generated</label>
                   <label class="auth-checkbox" id="opt-tiktok-brand-wrap"><input type="checkbox" id="opt-tiktok-brand" /> TikTok: label as promoting my own business</label>
+                  <label class="auth-checkbox" id="opt-tiktok-draft-wrap"><input type="checkbox" id="opt-tiktok-draft" /> <span>TikTok: send to drafts, don't publish<br /><span style="font-weight:400;color:var(--text-muted);font-size:0.72rem;">One video. Finish it in the TikTok app; it can take minutes to hours to arrive, and you may need to paste the caption again.</span></span></label>
                   <label class="auth-checkbox hidden" id="opt-made-for-kids-wrap"><input type="checkbox" id="opt-made-for-kids" /> Made for kids <span style="font-weight:400;color:var(--text-muted);font-size:0.72rem;">(unchecked = not made for kids)</span></label>
                 </div>
                 <div class="compose-disclosures hidden" id="music-panel">
@@ -653,6 +654,18 @@ upload_id = upload("clip.mp4", team="Personal")</code></pre>
   -F "file=@clip.mp4" -F "team=Personal"</code></pre>
             <p class="api-text"><strong>Already online:</strong> <code>POST /api/media</code> with <code>{"url":"https://...","team":"Personal"}</code> (needs a direct link to the file).</p>
             <p class="api-text">Supported types: jpg, jpeg, png, gif, mp4, mov, pdf. Pass several ids for carousels (X, LinkedIn, Instagram); TikTok and YouTube take one video. TikTok videos max 1 GB and 10 minutes.</p>
+          </details>
+
+          <details class="api-section">
+            <summary>TikTok drafts</summary>
+            <p class="api-text">Send a video to your TikTok drafts instead of publishing it, then finish it in the TikTok app. Upload the video first (see <strong>Media</strong> above), then:</p>
+            <pre class="api-code"><code>curl -X POST https://post.freesurf.tools/api/drafts/tiktok \
+  -H "Authorization: Bearer fsp_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"text":"My caption","mediaUrls":["UPLOAD_ID"],"team":"Personal","isAiGenerated":true}'</code></pre>
+            <p class="api-text">Body: <code>mediaUrls</code> (exactly one video), <code>team</code> or <code>teamId</code>, plus optional <code>text</code>, <code>isAiGenerated</code> (AI-made content) and <code>isOrganicBrandContent</code> (promotes your own business). The response is the same as posting, with <code>"draft": true</code> on the result.</p>
+            <p class="api-text">Drafts can take minutes to hours to reach the app, and TikTok allows about 5 unposted drafts per account in 24 hours. TikTok may drop the caption and labels, so check them before you publish. If a draft can't be sent, you get an error; it's never published instead. Drafts count toward your posting limits.</p>
+            <p class="api-text">Posting to several platforms, or scheduling? Add <code>"platformOptions":{"tiktok":{"uploadToDraft":true}}</code> to <code>/api/post</code> or <code>/api/schedule</code>: TikTok gets a draft and the other platforms publish as usual. Drafts are TikTok only.</p>
           </details>
 
           <details class="api-section">
@@ -1043,7 +1056,7 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
 
   <cat-walker></cat-walker>
 
-  <script type="module" src="./js/dashboard.js?v=20261231a"></script>
+  <script type="module" src="./js/dashboard.js?v=20261231b"></script>
   <script src="/js/components/freesurf-post-nav.js?v=20261217c" defer></script>
   <script src="/js/components/freesurf-post-footer.js?v=20261219a" defer></script>
   <script src="./js/components/cat-walker.js?v=20261103p" defer></script>

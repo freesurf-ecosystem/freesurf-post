@@ -59,6 +59,8 @@ export interface PlatformPostResult {
   externalId?: string;
   postUrl?: string;
   error?: string;
+  /** True when the post went to the TikTok account's drafts instead of being published. */
+  draft?: boolean;
   /** Which path published this post — "direct" (our own platform adapter) or
    *  "bundle" (proxied). Determines how analytics are read: Bundle can't read
    *  a post it didn't publish, so direct posts are read from the platform. */
