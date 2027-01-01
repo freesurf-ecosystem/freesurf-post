@@ -120,6 +120,8 @@ let onboardingSourceDone = false; // "How did you find us?" answered or skipped 
 let onboardingDigestStepDone = false; // digest page passed this session (new accounts)
 let pendingEcosystem = false; // new accounts: ecosystem updates choice, saved at terms
 let pendingDigest = null; // new accounts: true/false = choice to save at terms, null = "remind me later"
+let digestNudge = null; // "next" (email goes out at the terms) | "sent" while the "confirm your email" page is showing
+let digestReminder = null; // Compose side panel: "pending" | "failed" | "confirmed"
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 let calSelected = null;
@@ -481,6 +483,7 @@ async function refreshAuth() {
   await fetchTeams();
   await fetchReviewerStatus();
   renderAuthUI();
+  fetchDigestStatus(); // fills the Compose side panel; never holds up sign-in
   if (!connectedRedirectHandled) {
     connectedRedirectHandled = true;
     handleConnectedRedirect();
@@ -580,6 +583,8 @@ function renderAuthUI() {
       }
     });
   }
+
+  renderDigestPanel();
 
   // Switch between welcome, onboarding and the signed-in app
   if (!signedIn) {
@@ -745,6 +750,7 @@ function onboardingComplete() {
 function needsOnboarding() {
   if (!session?.user) return false;
   if (!onboarding.terms) return true;        // Terms are blocking
+  if (digestNudge) return true;              // just subscribed: show "confirm your email" once
   if (onboardingDismissed) return false;     // opt-in deferred for this session
   return !onboarding.digest;
 }
@@ -755,6 +761,8 @@ async function loadOnboardingState() {
   onboardingSourceDone = false;
   onboardingDigestStepDone = false;
   pendingDigest = null;
+  digestNudge = null;
+  digestReminder = null;
   if (!session?.user) return;
   try {
     const supabase = await initSupabase();
@@ -780,16 +788,19 @@ function renderOnboarding() {
   // Nothing is saved until the terms are accepted; the digest choice is held until then.
   // Accounts that accepted terms earlier but never answered the digest see only the digest page.
   let page;
-  if (termsDone) page = "digest";
+  if (digestNudge) page = "confirm";
+  else if (termsDone) page = "digest";
   else if (!onboardingSourceDone) page = "source";
   else if (!onboardingDigestStepDone) page = "digest";
   else page = "terms";
-  const stepNo = termsDone ? 0 : { source: 1, digest: 2, terms: 3 }[page];
-  $("#onboarding-title").textContent = page === "terms" ? "Almost there" : "Welcome to FreeSurf Post";
-  $("#onboarding-subtitle").textContent = stepNo ? `Step ${stepNo} of 3` : "One more thing";
+  const stepNo = termsDone ? 0 : { source: 1, digest: 2, confirm: 2, terms: 3 }[page];
+  $("#onboarding-title").textContent = page === "confirm" ? "One small thing" : page === "terms" ? "Almost there" : "Welcome to FreeSurf Post";
+  $("#onboarding-subtitle").textContent = stepNo ? `Step ${stepNo} of 3` : page === "confirm" ? "" : "One more thing";
   $("#onboarding-step-source").classList.toggle("hidden", page !== "source");
   $("#onboarding-step-2").classList.toggle("hidden", page !== "digest");
   $("#onboarding-step-1").classList.toggle("hidden", page !== "terms");
+  $("#onboarding-step-confirm").classList.toggle("hidden", page !== "confirm");
+  if (page === "confirm") renderDigestNudge();
   const finishBtn = $("#btn-onboarding-finish");
   if (finishBtn) {
     finishBtn.disabled = !anyOnboardingOptIn();
@@ -866,18 +877,111 @@ async function saveDigestChoice(wantsDigest, wantsEcosystem = false) {
   await recordConsent("onboarding_digest", wantsDigest ? "accepted" : "declined");
   if (wantsEcosystem && email) await subscribeEcosystemUpdates(email);
   if (wantsDigest && email) {
-    try {
-      const supabase = await initSupabase();
-      const { data, error } = await supabase.functions.invoke("feedfree-create-signup", {
-        body: { email, topics: [] },
-      });
-      if (error || data?.ok === false) console.warn("[post] FeedFree Digest signup failed");
-    } catch (e) {
-      console.warn("[post] FeedFree Digest signup threw:", e?.message || e);
-    }
+    const result = await requestDigestSignup(email);
+    digestReminder = result === "sent" ? "pending" : result === "failed" ? "failed" : null;
   }
   onboarding.digest = true;
 }
+
+// Signs up and sends the confirmation email. "sent" = they still need to confirm,
+// "confirmed" = already on the list, "failed" = no email went out.
+async function requestDigestSignup(email) {
+  try {
+    const supabase = await initSupabase();
+    const { data, error } = await supabase.functions.invoke("feedfree-create-signup", {
+      body: { email, topics: [] },
+    });
+    if (error || !data?.ok) { console.warn("[post] FeedFree Digest signup failed"); return "failed"; }
+    return data.status === "confirmed_existing" ? "confirmed" : "sent";
+  } catch (e) {
+    console.warn("[post] FeedFree Digest signup threw:", e?.message || e);
+    return "failed";
+  }
+}
+
+// Inbox shortcut for the common webmail providers; others just get the text.
+function inboxUrl(email) {
+  const domain = email.split("@")[1] || "";
+  if (/^(gmail|googlemail)\.com$/.test(domain)) return "https://mail.google.com/mail/#search/" + encodeURIComponent('in:anywhere subject:"Feedfree Digest"');
+  if (/^(outlook|hotmail|live|msn)\./.test(domain)) return "https://outlook.live.com/mail/";
+  if (/^yahoo\./.test(domain)) return "https://mail.yahoo.com/";
+  return "";
+}
+
+// Adds "before <strong>email</strong> after" as text, never as HTML.
+function setEmailText(el, before, after) {
+  const who = document.createElement("strong");
+  who.textContent = (session?.user?.email || "").trim().toLowerCase();
+  el.replaceChildren(before, who, after);
+}
+
+function renderDigestNudge() {
+  const text = $("#onboarding-confirm-text");
+  if (digestNudge === "sent") setEmailText(text, "We sent an email to ", ". Open it and tap \"Confirm email\" to start getting the newsletter.");
+  else setEmailText(text, "Once you've finished signing up, we'll send an email to ", ". Open it and tap \"Confirm email\" to start getting the newsletter.");
+}
+
+// ── Digest reminder on the Compose page (only while the sign-up is unconfirmed) ──
+
+const DIGEST_SNOOZE_MS = 7 * 86400000; // "Not now" hides the panel for a week
+const digestSnoozeKey = () => `fsp_digest_snooze_${session?.user?.id || ""}`;
+
+function digestSnoozed() {
+  try { return Date.now() < Number(localStorage.getItem(digestSnoozeKey()) || 0); } catch { return false; }
+}
+
+async function fetchDigestStatus() {
+  if (!session?.access_token) return;
+  try {
+    const res = await apiFetch(`/api/digest-status`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+    if (!res.ok) return;
+    const { status } = await res.json();
+    if (status === "pending") digestReminder = digestReminder === "failed" ? "failed" : "pending";
+    else if (digestReminder === "pending") digestReminder = status === "confirmed" ? "confirmed" : null;
+  } catch { /* the panel is optional */ }
+  renderDigestPanel();
+}
+
+function renderDigestPanel() {
+  const panel = $("#digest-panel");
+  if (!panel) return;
+  const show = Boolean(session?.user && digestReminder && !digestSnoozed());
+  panel.classList.toggle("hidden", !show);
+  if (!show) return;
+  const done = digestReminder === "confirmed";
+  const text = $("#digest-panel-text");
+  $("#digest-panel-title").textContent = done ? "You're confirmed, thank you!" : "Confirm your FeedFree Digest";
+  $("#digest-panel-actions").classList.toggle("hidden", done);
+  if (done) text.textContent = "The next FeedFree Digest will land in your inbox.";
+  else if (digestReminder === "failed") text.textContent = "We couldn't send your confirmation email. Tap \"Send it again\" to retry.";
+  else setEmailText(text, "The newsletter helps keep FreeSurf Post free, so we'd really appreciate it. Look for our email to ", " and tap \"Confirm email\". It may be in spam or promotions.");
+  const url = digestReminder === "pending" ? inboxUrl((session.user.email || "").trim().toLowerCase()) : "";
+  const open = $("#digest-panel-open");
+  open.classList.toggle("hidden", !url);
+  if (url) open.href = url;
+}
+
+$("#digest-panel-later")?.addEventListener("click", () => {
+  try { localStorage.setItem(digestSnoozeKey(), String(Date.now() + DIGEST_SNOOZE_MS)); } catch {}
+  digestReminder = null;
+  renderDigestPanel();
+});
+$("#digest-panel-resend")?.addEventListener("click", async () => {
+  const btn = $("#digest-panel-resend");
+  const note = $("#digest-panel-note");
+  btn.disabled = true;
+  btn.textContent = "Sending…";
+  const result = await requestDigestSignup((session?.user?.email || "").trim().toLowerCase());
+  digestReminder = result === "sent" ? "pending" : result;
+  note.textContent = result === "sent" ? "Sent. Use the newest email, older links stop working." : "";
+  btn.textContent = "Send it again";
+  renderDigestPanel();
+  setTimeout(() => { btn.disabled = false; }, result === "sent" ? 30000 : 3000); // don't flood the inbox
+});
+// Coming back from the inbox: clear the reminder as soon as they've confirmed.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && digestReminder === "pending") fetchDigestStatus();
+});
 
 async function finishOnboarding() {
   const btn = $("#btn-onboarding-finish");
@@ -889,6 +993,7 @@ async function finishOnboarding() {
     pendingDigest = wantsDigest;
     pendingEcosystem = wantsEcosystem;
     onboardingDigestStepDone = true;
+    if (wantsDigest) digestNudge = "next";
     renderOnboarding();
     return;
   }
@@ -896,6 +1001,7 @@ async function finishOnboarding() {
   btn.textContent = "Please wait…";
   try {
     await saveDigestChoice(wantsDigest, wantsEcosystem);
+    if (digestReminder === "pending") digestNudge = "sent";
     renderAuthUI();
   } catch (e) {
     errEl.className = "feedback error visible";
@@ -932,6 +1038,10 @@ $("#btn-onboarding-source-skip")?.addEventListener("click", () => {
 });
 $("#btn-onboarding-terms")?.addEventListener("click", acceptTerms);
 $("#btn-onboarding-finish")?.addEventListener("click", finishOnboarding);
+$("#btn-onboarding-confirm-done")?.addEventListener("click", () => {
+  digestNudge = null;
+  renderAuthUI();
+});
 $("#btn-onboarding-later")?.addEventListener("click", () => {
   if (!onboarding.terms) {
     // New account: skip the digest for now and move on to the terms.

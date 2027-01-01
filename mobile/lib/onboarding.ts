@@ -35,9 +35,18 @@ export async function recordConsent(userId: string, type: string, version: strin
 }
 
 // FeedFree Digest — same edge function the web login uses.
-export async function subscribeDigest(email: string): Promise<void> {
-  const { error } = await supabase.functions.invoke("feedfree-create-signup", {
-    body: { email, topics: [] },
-  });
-  if (error) throw error;
+// "sent" = they still need to confirm by email, "confirmed" = already on the list, "failed" = no email went out.
+export type DigestSignup = "sent" | "confirmed" | "failed";
+
+export async function subscribeDigest(email: string): Promise<DigestSignup> {
+  try {
+    const { data, error } = await supabase.functions.invoke("feedfree-create-signup", {
+      body: { email, topics: [] },
+    });
+    if (error || !data?.ok) { console.warn("[onboarding] digest signup failed"); return "failed"; }
+    return data.status === "confirmed_existing" ? "confirmed" : "sent";
+  } catch (e: any) {
+    console.warn("[onboarding] digest signup threw:", e?.message || e);
+    return "failed";
+  }
 }

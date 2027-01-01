@@ -31,7 +31,7 @@
   <meta name="twitter:description" content="Schedule once and publish everywhere. Free, open-source cross-posting to Bluesky, X, LinkedIn, Facebook, Instagram, Threads, TikTok, and YouTube." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style-redesigned.css?v=20261217b" />
+  <link rel="stylesheet" href="./css/style-redesigned.css?v=20261231a" />
   <noscript><style>html.is-loading body { visibility: visible; }</style></noscript>
   <script>
     (function () {
@@ -252,6 +252,13 @@
               </div>
             </div>
 
+            <!-- Nudge after subscribing: confirm by email (before the terms) -->
+            <div id="onboarding-step-confirm" class="hidden">
+              <h3 class="onboarding-newsletter-title">Don't forget to confirm the FeedFree Digest in your inbox</h3>
+              <p class="onboarding-intro" id="onboarding-confirm-text"></p>
+              <button type="button" class="btn btn-primary btn-full" id="btn-onboarding-confirm-done">Continue</button>
+            </div>
+
             <!-- Step 3: Terms & Privacy (blocking; saves everything) -->
             <div id="onboarding-step-1">
               <label class="auth-checkbox">
@@ -464,6 +471,17 @@
 
           <!-- Platform Previews Sidebar (hidden until real previews ship) -->
           <div class="compose-sidebar">
+            <!-- Shown only while the signed-in person's digest sign-up is unconfirmed -->
+            <aside class="digest-panel hidden" id="digest-panel" aria-label="FeedFree Digest reminder">
+              <h3 class="digest-panel-title" id="digest-panel-title">Confirm your FeedFree Digest</h3>
+              <p class="digest-panel-text" id="digest-panel-text"></p>
+              <div class="digest-panel-actions" id="digest-panel-actions">
+                <a class="btn btn-primary btn-sm hidden" id="digest-panel-open" target="_blank" rel="noopener">Open my inbox</a>
+                <button type="button" class="btn btn-secondary btn-sm" id="digest-panel-resend">Send it again</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="digest-panel-later">Not now</button>
+              </div>
+              <p class="digest-panel-note" id="digest-panel-note" role="status"></p>
+            </aside>
             <div class="preview-panel hidden">
               <div class="preview-header">
                 <h3 class="preview-title">Preview</h3>
@@ -1025,7 +1043,7 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
 
   <cat-walker></cat-walker>
 
-  <script type="module" src="./js/dashboard.js?v=20261221a"></script>
+  <script type="module" src="./js/dashboard.js?v=20261231a"></script>
   <script src="/js/components/freesurf-post-nav.js?v=20261217c" defer></script>
   <script src="/js/components/freesurf-post-footer.js?v=20261219a" defer></script>
   <script src="./js/components/cat-walker.js?v=20261103p" defer></script>

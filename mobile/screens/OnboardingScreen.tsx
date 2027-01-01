@@ -27,6 +27,8 @@ export default function OnboardingScreen({
   const [digest, setDigest] = useState(initial.digest);
   const [agreeChecked, setAgreeChecked] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Set after subscribing: shows the "confirm your email" page before the app opens.
+  const [confirmEmail, setConfirmEmail] = useState("");
 
   const link = (url: string, label: string) => (
     <Text style={{ color: colors.brand, textDecorationLine: "underline" }} onPress={() => Linking.openURL(url)}>{label}</Text>
@@ -63,7 +65,7 @@ export default function OnboardingScreen({
       if (!initial.digest) await recordConsent(uid, "onboarding_digest", digest ? "accepted" : "declined");
 
       if (digest && email && !initial.digest) {
-        try { await subscribeDigest(email); } catch (e) { console.warn("[onboarding] digest subscribe failed", e); }
+        if ((await subscribeDigest(email)) === "sent") { setConfirmEmail(email); return; }
       }
 
       onDone();
@@ -76,6 +78,22 @@ export default function OnboardingScreen({
 
   function remindLater() {
     if (!loading) onDone();
+  }
+
+  if (confirmEmail) {
+    return (
+      <ScrollView
+        contentContainerStyle={[styles.inner, { backgroundColor: colors.bg, paddingTop: insets.top + 40, paddingBottom: insets.bottom + 40 }]}
+      >
+        <Text style={[styles.title, { color: colors.text }]}>{T.confirm_title}</Text>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>{T.confirm_subtitle}</Text>
+        <Text style={[styles.intro, { color: colors.text }]}>{T.confirm_sent.replace("{{email}}", confirmEmail)}</Text>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>{T.confirm_hint}</Text>
+        <TouchableOpacity style={[styles.btn, { backgroundColor: colors.brand, marginTop: 12 }]} onPress={onDone}>
+          <Text style={styles.btnText}>{T.confirm_continue}</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    );
   }
 
   return (
@@ -125,6 +143,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: "700", textAlign: "center", marginBottom: 6 },
   subtitle: { fontSize: 15, textAlign: "center", marginBottom: 28 },
   intro: { fontSize: 15, lineHeight: 22, marginBottom: 18 },
+  hint: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
   checkRow: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginBottom: 16 },
   btn: { borderRadius: 10, padding: 15, alignItems: "center", marginBottom: 16 },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "600" },

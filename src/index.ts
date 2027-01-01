@@ -492,6 +492,25 @@ async function handleApi(
     return handleLinkedInCallback(env, url);
   }
 
+  // --- GET /api/digest-status — has the signed-in person confirmed the FeedFree Digest? ---
+  // Looks up only the email in their own session, and returns nothing but the status.
+  if (url.pathname === "/api/digest-status" && request.method === "GET") {
+    const user = await validateSupabaseJWT(env.SUPABASE_JWT_SECRET, request.headers.get("Authorization"));
+    if (!user) return errorResponse("Unauthorized", 401, origin);
+    const email = (user.email || "").trim().toLowerCase();
+    if (!email || !env.SUPABASE_SECRET_KEY) return json({ status: null }, 200, h);
+    try {
+      const res = await fetch(
+        `${env.SUPABASE_URL || SUPABASE_URL}/rest/v1/newsletter_signups?email=eq.${encodeURIComponent(email)}&select=status&limit=1`,
+        { headers: { apikey: env.SUPABASE_SECRET_KEY, Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}` } }
+      );
+      const rows = res.ok ? ((await res.json()) as { status?: string }[]) : [];
+      return json({ status: rows[0]?.status ?? null }, 200, h);
+    } catch {
+      return json({ status: null }, 200, h);
+    }
+  }
+
   // --- GET /api/reviewer — reviewer/demo allowlist status ---
   if (url.pathname === "/api/reviewer" && request.method === "GET") {
     const user = await authenticateRequest(request, env);
