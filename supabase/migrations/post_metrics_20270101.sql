@@ -1,4 +1,5 @@
--- FreeSurf Post — Metrics. Run in the Supabase SQL editor (safe to re-run).
+-- FreeSurf Post — Metrics. Run in the Supabase SQL editor (safe to re-run; keeps all counts).
+-- Updated 2027-01-01: more "How did you find us?" answers.
 --
 -- One bird's-eye view of Post's monthly numbers, all aggregated, nothing per person:
 --   - Signup sources: the "How did you find us?" answer, referrer hostname, ?ref= tag and
@@ -64,6 +65,9 @@ DROP TABLE IF EXISTS post_signup_source_counted;
 -- The only way in is record_post_signup_source() below.
 ALTER TABLE post_signup_source_counts ENABLE ROW LEVEL SECURITY;
 
+-- Removes a five-value draft of this function, if it was ever run.
+DROP FUNCTION IF EXISTS record_post_signup_source(TEXT, TEXT, TEXT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION record_post_signup_source(
   p_answer TEXT,
   p_referrer TEXT,
@@ -98,7 +102,8 @@ BEGIN
   -- Only known dropdown values; anything else counts as skipped.
   v_answer := CASE
     WHEN p_answer IN ('google', 'reddit', 'youtube', 'tiktok', 'instagram',
-                      'linkedin', 'x', 'ai_assistant', 'other') THEN p_answer
+                      'linkedin', 'x', 'ai_assistant', 'facebook', 'referral',
+                      'app_store', 'github', 'website', 'other') THEN p_answer
     ELSE '(skipped)'
   END;
 

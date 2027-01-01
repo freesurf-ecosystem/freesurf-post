@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 import {
-  Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Linking,
+  View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../lib/theme";
 import { useAppLanguage } from "../lib/useAppLanguage";
-import { TERMS_VERSION, recordConsent, subscribeDigest, OnboardingState } from "../lib/onboarding";
+import { TERMS_VERSION, recordConsent, recordSignupSource, subscribeDigest, OnboardingState } from "../lib/onboarding";
+
+import { sourceCopy, sourceOptions } from "../lib/i18n-source";
 
 const TERMS_URL = "https://freesurf.tools/terms";
 const PRIVACY_URL = "https://freesurf.tools/privacy";
@@ -21,10 +23,13 @@ export default function OnboardingScreen({
   onDone: () => void;
 }) {
   const { colors } = useTheme();
-  const { T } = useAppLanguage();
+  const { T, lang } = useAppLanguage();
   const insets = useSafeAreaInsets();
   const [terms, setTerms] = useState(initial.terms);
   const [digest, setDigest] = useState(initial.digest);
+  // New accounts only: "How did you find us?" comes before the terms, and is saved with them.
+  const [sourceDone, setSourceDone] = useState(initial.terms);
+  const [source, setSource] = useState("");
   const [agreeChecked, setAgreeChecked] = useState(false);
   const [loading, setLoading] = useState(false);
   // Set after subscribing: shows the "confirm your email" page before the app opens.
@@ -45,6 +50,7 @@ export default function OnboardingScreen({
       const uid = data.session?.user?.id;
       if (!uid) throw new Error("No active session");
       await recordConsent(uid, "terms", TERMS_VERSION);
+      recordSignupSource(source);
       setTerms(true);
     } catch (e: any) {
       Alert.alert(T.error_title, e?.message || T.error_message);
@@ -78,6 +84,30 @@ export default function OnboardingScreen({
 
   function remindLater() {
     if (!loading) onDone();
+  }
+
+  if (!sourceDone) {
+    const copy = sourceCopy[lang] || sourceCopy.en;
+    return (
+      <ScrollView
+        contentContainerStyle={[styles.inner, { backgroundColor: colors.bg, paddingTop: insets.top + 40, paddingBottom: insets.bottom + 40 }]}
+      >
+        <Text style={[styles.title, { color: colors.text }]}>{copy.title}</Text>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>{copy.question}</Text>
+        <View style={styles.sourceGrid}>
+          {sourceOptions(copy).map((o) => (
+            <TouchableOpacity
+              key={o.value}
+              accessibilityRole="button"
+              style={[styles.sourceBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => { setSource(o.value); setSourceDone(true); }}
+            >
+              <Text style={{ color: colors.text, fontSize: 14, textAlign: "center" }}>{o.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+    );
   }
 
   if (confirmEmail) {
@@ -147,5 +177,7 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginBottom: 16 },
   btn: { borderRadius: 10, padding: 15, alignItems: "center", marginBottom: 16 },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  sourceGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
+  sourceBtn: { flexBasis: "47%", flexGrow: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 8, justifyContent: "center" },
   switch: { textAlign: "center", fontSize: 14 },
 });

@@ -116,7 +116,7 @@ async function recordSignupSource() {
 }
 let onboarding = { terms: false, digest: false };
 let onboardingDismissed = false; // "Remind me later" — lets them in for this session
-let onboardingSourceDone = false; // "How did you find us?" answered or skipped this session
+let onboardingSourceDone = false; // "How did you find us?" answered this session
 let onboardingDigestStepDone = false; // digest page passed this session (new accounts)
 let pendingEcosystem = false; // new accounts: ecosystem updates choice, saved at terms
 let pendingDigest = null; // new accounts: true/false = choice to save at terms, null = "remind me later"
@@ -1031,12 +1031,6 @@ document.querySelectorAll("#onboarding-step-source [data-source]").forEach((btn)
     onboardingSourceDone = true;
     renderOnboarding();
   });
-});
-$("#btn-onboarding-source-skip")?.addEventListener("click", () => {
-  const sel = $("#onboarding-source");
-  if (sel) sel.value = "";
-  onboardingSourceDone = true;
-  renderOnboarding();
 });
 $("#btn-onboarding-terms")?.addEventListener("click", acceptTerms);
 $("#btn-onboarding-finish")?.addEventListener("click", finishOnboarding);

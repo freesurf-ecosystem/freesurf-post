@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { supabase } from "./supabase";
 
 // Terms version recorded on acceptance. Keep in sync with the web dashboard.
@@ -48,5 +49,21 @@ export async function subscribeDigest(email: string): Promise<DigestSignup> {
   } catch (e: any) {
     console.warn("[onboarding] digest signup threw:", e?.message || e);
     return "failed";
+  }
+}
+
+// "How did you find us?" Adds to monthly counts only; the server keeps no per-account answer.
+// Best-effort: never blocks getting into the app.
+export async function recordSignupSource(answer: string): Promise<void> {
+  try {
+    const { error } = await supabase.rpc("record_post_signup_source", {
+      p_answer: answer || null,
+      p_referrer: `${Platform.OS}-app`, // tells app sign-ups apart from website ones
+      p_ref: null,
+      p_landing: null,
+    });
+    if (error) console.warn("[onboarding] signup source not saved:", error.message);
+  } catch (e: any) {
+    console.warn("[onboarding] signup source threw:", e?.message || e);
   }
 }
