@@ -942,6 +942,7 @@ function renderDigestPanel() {
   const done = digestReminder === "confirmed";
   const text = $("#digest-panel-text");
   $("#digest-panel-title").textContent = done ? "You're confirmed, thank you!" : "Confirm your FeedFree Digest";
+  $("#digest-panel-value").classList.toggle("hidden", done);
   $("#digest-panel-resend").classList.toggle("hidden", done);
   $("#digest-panel-later").textContent = done ? "Close" : "Not now";
   if (done) $("#digest-panel-note").textContent = "";
