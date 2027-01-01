@@ -912,13 +912,18 @@ function renderDigestNudge() {
   else setEmailText(text, "Once you've finished signing up, we'll send an email to ", ". Open it and tap \"Confirm email\" to start getting the newsletter.");
 }
 
-// ── Digest reminder: the cat's speech bubble on Compose (only while the sign-up is unconfirmed) ──
+// ── Digest reminder: the cat's speech bubble on every signed-in tab (only while the sign-up is unconfirmed) ──
 
 const DIGEST_SNOOZE_MS = 7 * 86400000; // "Not now" hides the bubble for a week
+const DIGEST_MAX_LATERS = 5; // after this many "Not now"s, stop asking
+const digestLatersKey = () => `fsp_digest_laters_${session?.user?.id || ""}`;
 const digestSnoozeKey = () => `fsp_digest_snooze_${session?.user?.id || ""}`;
 
 function digestSnoozed() {
-  try { return Date.now() < Number(localStorage.getItem(digestSnoozeKey()) || 0); } catch { return false; }
+  try {
+    return Number(localStorage.getItem(digestLatersKey()) || 0) >= DIGEST_MAX_LATERS
+      || Date.now() < Number(localStorage.getItem(digestSnoozeKey()) || 0);
+  } catch { return false; }
 }
 
 async function fetchDigestStatus() {
@@ -941,7 +946,8 @@ function renderDigestPanel() {
   if (!show) return;
   const done = digestReminder === "confirmed";
   const text = $("#digest-panel-text");
-  $("#digest-panel-title").textContent = done ? "You're confirmed, thank you!" : "Confirm your FeedFree Digest";
+  $("#digest-panel-ask").classList.toggle("hidden", done);
+  $("#digest-panel-thanks").classList.toggle("hidden", !done);
   $("#digest-panel-value").classList.toggle("hidden", done);
   $("#digest-panel-resend").classList.toggle("hidden", done);
   $("#digest-panel-later").textContent = done ? "Close" : "Not now";
@@ -953,7 +959,10 @@ function renderDigestPanel() {
 
 $("#digest-panel-later")?.addEventListener("click", () => {
   if (digestReminder !== "confirmed") {
-    try { localStorage.setItem(digestSnoozeKey(), String(Date.now() + DIGEST_SNOOZE_MS)); } catch {}
+    try {
+      localStorage.setItem(digestSnoozeKey(), String(Date.now() + DIGEST_SNOOZE_MS));
+      localStorage.setItem(digestLatersKey(), String(Number(localStorage.getItem(digestLatersKey()) || 0) + 1));
+    } catch {}
   }
   digestReminder = null;
   renderDigestPanel();

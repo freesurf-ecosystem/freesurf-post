@@ -2727,7 +2727,7 @@ input:-webkit-autofill:focus {
   transform: rotate(45deg);
 }
 .digest-panel.hidden,
-body:not(:has(#view-compose:not(.hidden))) .digest-panel,
+body:has(#view-auth:not(.hidden), #view-onboarding:not(.hidden)) .digest-panel,
 body:has(.sidebar-overlay.active) .digest-panel { display: none; }
 @media (max-width: 640px) {
   .digest-panel { right: max(12px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px); }
@@ -2743,6 +2743,7 @@ body:has(.sidebar-overlay.active) .digest-panel { display: none; }
   .digest-panel::after { display: none; }
 }
 .digest-panel-title { font-size: 0.9375rem; margin: 0 0 8px; }
+.digest-panel-title a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .digest-panel-text { font-size: 0.875rem; color: var(--text); line-height: 1.5; margin: 0 0 10px; overflow-wrap: anywhere; }
 .digest-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .digest-panel-note { font-size: 0.8125rem; color: var(--text-muted); line-height: 1.5; margin: 10px 0 0; }

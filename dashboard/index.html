@@ -31,7 +31,7 @@
   <meta name="twitter:description" content="Schedule once and publish everywhere. Free, open-source cross-posting to Bluesky, X, LinkedIn, Facebook, Instagram, Threads, TikTok, and YouTube." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style-redesigned.css?v=20261231d" />
+  <link rel="stylesheet" href="./css/style-redesigned.css?v=20261231e" />
   <noscript><style>html.is-loading body { visibility: visible; }</style></noscript>
   <script>
     (function () {
@@ -1044,9 +1044,9 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
   </div>
 
   <cat-walker></cat-walker>
-  <!-- The cat's speech bubble: on Compose, only while the signed-in person's digest sign-up is unconfirmed -->
+  <!-- The cat's speech bubble: on every signed-in tab, only while the signed-in person's digest sign-up is unconfirmed -->
   <aside class="digest-panel hidden" id="digest-panel" aria-label="FeedFree Digest reminder">
-    <h3 class="digest-panel-title" id="digest-panel-title">Confirm your FeedFree Digest</h3>
+    <h3 class="digest-panel-title" id="digest-panel-title"><span id="digest-panel-ask">Confirm your <a href="https://feedfree.tech" target="_blank" rel="noopener">FeedFree Digest</a></span><span id="digest-panel-thanks" class="hidden">You're confirmed, thank you!</span></h3>
     <p class="digest-panel-text" id="digest-panel-value"><strong>What you'll get:</strong> hand-picked blog length posts from social platforms (re: X, LinkedIn, Reddit, etc.) with AI tips, social media marketing advice and SEO, without the doom scrolling. You pick the topics.</p>
     <p class="digest-panel-text" id="digest-panel-text"></p>
     <div class="digest-panel-actions" id="digest-panel-actions">
@@ -1056,7 +1056,7 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
     <p class="digest-panel-note" id="digest-panel-note" role="status"></p>
   </aside>
 
-  <script type="module" src="./js/dashboard.js?v=20261231d"></script>
+  <script type="module" src="./js/dashboard.js?v=20261231e"></script>
   <script src="/js/components/freesurf-post-nav.js?v=20261217c" defer></script>
   <script src="/js/components/freesurf-post-footer.js?v=20261219a" defer></script>
   <script src="./js/components/cat-walker.js?v=20261103p" defer></script>
