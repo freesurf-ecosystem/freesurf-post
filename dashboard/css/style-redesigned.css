@@ -1471,7 +1471,7 @@ html:not([data-reviewer="true"]) .reviewer-only {
     grid-template-columns: 1fr;
   }
   
-  .compose-sidebar:not(:has(.digest-panel:not(.hidden))) {
+  .compose-sidebar {
     display: none;
   }
 }
@@ -2700,8 +2700,48 @@ input:-webkit-autofill:focus {
   gap: 8px;
   margin-top: 6px;
 }
-.digest-panel { background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
-.digest-panel.hidden { display: none; }
+/* The cat's speech bubble: sits just above cat-walker in the bottom corner. */
+.digest-panel {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 70px);
+  z-index: 110;
+  width: min(300px, calc(100vw - 24px));
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  padding: 16px;
+}
+.digest-panel::after {
+  content: "";
+  position: absolute;
+  right: 26px;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border: solid var(--border);
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.digest-panel.hidden,
+body:not(:has(#view-compose:not(.hidden))) .digest-panel,
+body:has(.sidebar-overlay.active) .digest-panel { display: none; }
+@media (max-width: 640px) {
+  .digest-panel { right: max(12px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px); }
+  .digest-panel::after { right: 18px; }
+}
+/* No cat with reduced motion, and no room for a tail on very short screens. */
+@media (prefers-reduced-motion: reduce) {
+  .digest-panel { bottom: max(20px, env(safe-area-inset-bottom)); }
+  .digest-panel::after { display: none; }
+}
+@media (max-height: 400px) {
+  .digest-panel { bottom: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+  .digest-panel::after { display: none; }
+}
 .digest-panel-title { font-size: 0.9375rem; margin: 0 0 8px; }
 .digest-panel-text { font-size: 0.875rem; color: var(--text); line-height: 1.55; margin: 0 0 14px; overflow-wrap: anywhere; }
 .digest-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }

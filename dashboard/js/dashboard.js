@@ -483,7 +483,7 @@ async function refreshAuth() {
   await fetchTeams();
   await fetchReviewerStatus();
   renderAuthUI();
-  fetchDigestStatus(); // fills the Compose side panel; never holds up sign-in
+  fetchDigestStatus(); // fills the cat's speech bubble; never holds up sign-in
   if (!connectedRedirectHandled) {
     connectedRedirectHandled = true;
     handleConnectedRedirect();
@@ -899,15 +899,6 @@ async function requestDigestSignup(email) {
   }
 }
 
-// Inbox shortcut for the common webmail providers; others just get the text.
-function inboxUrl(email) {
-  const domain = email.split("@")[1] || "";
-  if (/^(gmail|googlemail)\.com$/.test(domain)) return "https://mail.google.com/mail/#search/" + encodeURIComponent('in:anywhere subject:"Feedfree Digest"');
-  if (/^(outlook|hotmail|live|msn)\./.test(domain)) return "https://outlook.live.com/mail/";
-  if (/^yahoo\./.test(domain)) return "https://mail.yahoo.com/";
-  return "";
-}
-
 // Adds "before <strong>email</strong> after" as text, never as HTML.
 function setEmailText(el, before, after) {
   const who = document.createElement("strong");
@@ -921,9 +912,9 @@ function renderDigestNudge() {
   else setEmailText(text, "Once you've finished signing up, we'll send an email to ", ". Open it and tap \"Confirm email\" to start getting the newsletter.");
 }
 
-// ── Digest reminder on the Compose page (only while the sign-up is unconfirmed) ──
+// ── Digest reminder: the cat's speech bubble on Compose (only while the sign-up is unconfirmed) ──
 
-const DIGEST_SNOOZE_MS = 7 * 86400000; // "Not now" hides the panel for a week
+const DIGEST_SNOOZE_MS = 7 * 86400000; // "Not now" hides the bubble for a week
 const digestSnoozeKey = () => `fsp_digest_snooze_${session?.user?.id || ""}`;
 
 function digestSnoozed() {
@@ -951,18 +942,18 @@ function renderDigestPanel() {
   const done = digestReminder === "confirmed";
   const text = $("#digest-panel-text");
   $("#digest-panel-title").textContent = done ? "You're confirmed, thank you!" : "Confirm your FeedFree Digest";
-  $("#digest-panel-actions").classList.toggle("hidden", done);
+  $("#digest-panel-resend").classList.toggle("hidden", done);
+  $("#digest-panel-later").textContent = done ? "Close" : "Not now";
+  if (done) $("#digest-panel-note").textContent = "";
   if (done) text.textContent = "The next FeedFree Digest will land in your inbox.";
   else if (digestReminder === "failed") text.textContent = "We couldn't send your confirmation email. Tap \"Send it again\" to retry.";
   else setEmailText(text, "The newsletter helps keep FreeSurf Post free, so we'd really appreciate it. Look for our email to ", " and tap \"Confirm email\". It may be in spam or promotions.");
-  const url = digestReminder === "pending" ? inboxUrl((session.user.email || "").trim().toLowerCase()) : "";
-  const open = $("#digest-panel-open");
-  open.classList.toggle("hidden", !url);
-  if (url) open.href = url;
 }
 
 $("#digest-panel-later")?.addEventListener("click", () => {
-  try { localStorage.setItem(digestSnoozeKey(), String(Date.now() + DIGEST_SNOOZE_MS)); } catch {}
+  if (digestReminder !== "confirmed") {
+    try { localStorage.setItem(digestSnoozeKey(), String(Date.now() + DIGEST_SNOOZE_MS)); } catch {}
+  }
   digestReminder = null;
   renderDigestPanel();
 });
