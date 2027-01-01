@@ -401,6 +401,12 @@ export default {
       }
     }
 
+    // --- Terms and privacy live in one place, on the main site (freesurf-hire) ---
+    const legal = url.pathname.match(/^\/(privacy|terms)(\.html|\/|\/index\.html)?$/);
+    if (legal) {
+      return new Response(null, { status: 301, headers: { Location: `https://free.surf/${legal[1]}` } });
+    }
+
     // --- Static dashboard (Workers Assets) ---
     if (env.ASSETS) {
       const res = await env.ASSETS.fetch(request);

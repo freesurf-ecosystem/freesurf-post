@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import { supabase } from "./supabase";
 
 // Terms version recorded on acceptance. Keep in sync with the web dashboard.
-export const TERMS_VERSION = "2026.09.17";
+export const TERMS_VERSION = "2027.01.01";
 
 export type OnboardingState = {
   terms: boolean;   // Terms & Privacy accepted (blocking)
