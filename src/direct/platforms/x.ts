@@ -1,7 +1,7 @@
 /**
  * X, read-only: this app has no direct X posting. Posts go through the user's Bundle team.
  */
-import type { PlatformMetrics } from "../types";
+import type { PlatformMetrics } from "../../types";
 
 /**
  * Read metrics for a tweet.

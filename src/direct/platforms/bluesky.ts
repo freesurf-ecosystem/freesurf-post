@@ -1,4 +1,4 @@
-import type { PlatformPostResult, PlatformMetrics } from "../types";
+import type { PlatformPostResult, PlatformMetrics } from "../../types";
 
 const BSKY_PDS = "https://bsky.social";
 

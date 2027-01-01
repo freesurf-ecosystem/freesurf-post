@@ -1,4 +1,4 @@
-import type { PlatformPostResult } from "../types";
+import type { PlatformPostResult } from "../../types";
 
 const API_BASE = "https://api.pinterest.com/v5";
 

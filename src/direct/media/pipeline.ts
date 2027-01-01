@@ -13,7 +13,7 @@
  * No transcoding, no playback, no long-term library. See docs/MEDIA_PIPELINE.md.
  */
 
-import { FREESURF } from "../freesurf.config";
+import { FREESURF } from "../../freesurf.config";
 
 export const MEDIA_MAX_BYTES = 100 * 1024 * 1024;
 

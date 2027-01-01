@@ -9,8 +9,8 @@
  * LinkedIn has its own module/route. X and Bluesky are intentionally not here.
  */
 
-import { FREESURF } from "../freesurf.config";
-import { encryptAccountRow } from "../crypto";
+import { FREESURF } from "../../freesurf.config";
+import { encryptAccountRow } from "../../crypto";
 
 export type StandardProvider = "meta" | "threads" | "tiktok" | "pinterest" | "youtube";
 

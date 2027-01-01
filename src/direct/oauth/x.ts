@@ -3,7 +3,7 @@
  * Reuses the existing OAuth 1.0a posting adapter (src/platforms/x.ts).
  */
 
-import { FREESURF } from "../freesurf.config";
+import { FREESURF } from "../../freesurf.config";
 import { storeDirectAccount, type StoredDirectAccount } from "./standard";
 
 export interface XOAuthEnv {

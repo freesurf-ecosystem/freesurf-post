@@ -341,6 +341,15 @@
                 <label class="form-label" for="youtube-title">YouTube title <span style="font-weight:400;color:var(--text-muted);">(required for Shorts and videos · max 100 chars)</span></label>
                 <input type="text" id="youtube-title" class="form-input" maxlength="100" placeholder="Title for your Short or video" autocomplete="off" />
                 <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Your caption is used as the YouTube description.</div>
+                <div id="youtube-direct" class="hidden">
+                  <label class="form-label" for="youtube-privacy" style="margin-top:12px;">Who can watch</label>
+                  <select id="youtube-privacy" class="form-input">
+                    <option value="PUBLIC">Public</option>
+                    <option value="UNLISTED">Unlisted (only people with the link)</option>
+                    <option value="PRIVATE">Private (only you)</option>
+                  </select>
+                  <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">By uploading, you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>.</div>
+                </div>
 
                 <div id="youtube-thumbnail-wrap" class="hidden" style="margin-top:12px;">
                   <label class="form-label" style="display:block;">Thumbnail <span style="font-weight:400;color:var(--text-muted);">(long-form video cover)</span></label>

@@ -1,4 +1,4 @@
-import type { PlatformPostResult, PlatformMetrics } from "../types";
+import type { PlatformPostResult, PlatformMetrics } from "../../types";
 
 /**
  * Post a video to TikTok via Content Posting API.

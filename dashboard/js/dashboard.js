@@ -557,6 +557,7 @@ function renderAuthUI() {
   $("#user-email").textContent = signedIn ? session.user.email : "";
   document.documentElement.dataset.reviewer = reviewerMode ? "true" : "false";
   $("#reviewer-badge")?.classList.toggle("hidden", !reviewerMode);
+  $("#youtube-direct")?.classList.toggle("hidden", !reviewerMode);
   const directMediaToggle = $("#direct-media-toggle");
   if (directMediaToggle) {
     directMediaToggle.checked = reviewerMode;
@@ -1578,6 +1579,8 @@ function collectPlatformOptions() {
   // explicit answer (unchecked = false = not made for kids, the default).
   if (platforms.includes("youtube")) {
     opts.youtube = { ...(opts.youtube || {}), madeForKids: Boolean($("#opt-made-for-kids")?.checked) };
+    // Visibility is part of the direct-connection test, so only the test account sends it.
+    if (reviewerMode) opts.youtube.privacy = $("#youtube-privacy")?.value || "PUBLIC";
   }
 
   // Instagram / Facebook video format. The radio is mutually exclusive; the
@@ -1655,6 +1658,7 @@ function resetDisclosures() {
   const trial = $("#opt-trial-reel"); if (trial) trial.checked = false;
   const gradWrap = $("#opt-trial-grad-wrap"); if (gradWrap) gradWrap.classList.add("hidden");
   const yt = $("#youtube-title"); if (yt) yt.value = "";
+  const ytPrivacy = $("#youtube-privacy"); if (ytPrivacy) ytPrivacy.value = "PUBLIC";
   const mk = $("#opt-made-for-kids"); if (mk) mk.checked = false;
   clearYoutubeThumbnail();
   clearMusic();

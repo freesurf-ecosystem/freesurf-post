@@ -1,19 +1,20 @@
 import { validateSupabaseJWT } from "./auth";
 import type { PostRequest, PostResponse, PlatformPostResult, Platform, PlatformMetrics, MediaRef } from "./types";
-import { postToBluesky, getBlueskyMetrics } from "./platforms/bluesky";
-import { postToLinkedIn, getLinkedInMetrics } from "./platforms/linkedin";
-import { buildAuthorizeUrl, completeLinkedInOAuth, LINKEDIN_MEMBER_SCOPE } from "./platforms/linkedin-oauth";
-import { postToFacebook, getFacebookMetrics } from "./platforms/facebook";
-import { postToInstagram, getInstagramMetrics } from "./platforms/instagram";
-import { postToTikTok, getTikTokMetrics } from "./platforms/tiktok";
-import { getXMetrics, fetchXMetrics } from "./platforms/x";
-import { postToThreads, getThreadsMetrics } from "./platforms/threads";
-import { postToPinterest } from "./platforms/pinterest";
-import { postToYouTube } from "./platforms/youtube";
+import { getBlueskyMetrics } from "./direct/platforms/bluesky";
+import { getLinkedInMetrics } from "./direct/platforms/linkedin";
+import { buildAuthorizeUrl, completeLinkedInOAuth, LINKEDIN_MEMBER_SCOPE } from "./direct/platforms/linkedin-oauth";
+import { getFacebookMetrics } from "./direct/platforms/facebook";
+import { getInstagramMetrics } from "./direct/platforms/instagram";
+import { getTikTokMetrics } from "./direct/platforms/tiktok";
+import { getXMetrics, fetchXMetrics } from "./direct/platforms/x";
+import { getThreadsMetrics } from "./direct/platforms/threads";
+import { checkYouTubeConnections, revokeYouTubeToken } from "./direct/platforms/youtube";
+import { canPostDirect, directConnectEnabled, isReviewerUser } from "./direct/gate";
+import { postToPlatform } from "./direct/post";
 import { fetchUserTokens, findToken, listConnectedProfiles, type PlatformToken } from "./tokens";
-import { validateMediaFile, storeMedia, getMedia, deleteMedia, mediaResponse } from "./media/pipeline";
-import { startStandardOAuth, completeStandardOAuth, type StandardProvider } from "./oauth/standard";
-import { startXAuth, completeXAuth } from "./oauth/x";
+import { validateMediaFile, storeMedia, getMedia, deleteMedia, mediaResponse } from "./direct/media/pipeline";
+import { startStandardOAuth, completeStandardOAuth, type StandardProvider } from "./direct/oauth/standard";
+import { startXAuth, completeXAuth } from "./direct/oauth/x";
 import { encryptAccountRow } from "./crypto";
 import { FREESURF } from "./freesurf.config";
 import {
@@ -357,31 +358,6 @@ async function authenticateRequest(
   return user ? { sub: user.sub, email: user.email } : null;
 }
 
-/**
- * Reviewer/demo allowlist. Kept server-side so demo-only routes can require a
- * real signed-in reviewer account rather than trusting a client flag.
- *
- * Prefer REVIEWER_USER_IDS (Supabase user IDs) in production: they are
- * unguessable and do not depend on email confirmation being enabled.
- */
-function isReviewerUser(user: { sub: string; email?: string }, env: Env): boolean {
-  const ids = commaSeparated(env.REVIEWER_USER_IDS);
-  if (user.sub && ids.includes(user.sub.toLowerCase())) return true;
-  const emails = commaSeparated(env.REVIEWER_EMAILS || "reviewer@freesurf.tools");
-  return Boolean(user.email && emails.includes(user.email.trim().toLowerCase()));
-}
-
-function commaSeparated(value: string | undefined): string[] {
-  return (value || "")
-    .split(",")
-    .map((part) => part.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-function directConnectEnabled(platform: string, env: Env): boolean {
-  return commaSeparated(env.DIRECT_CONNECT_PLATFORMS).includes(platform.toLowerCase());
-}
-
 function linkedInDirectConfig(env: Env) {
   return {
     clientId: env.LINKEDIN_CLIENT_ID || "",
@@ -446,8 +422,12 @@ export default {
     });
   },
 
-  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(handleCron(env));
+    const due = new Date(event.scheduledTime);
+    if (due.getUTCHours() === 9 && due.getUTCMinutes() < 5) {
+      ctx.waitUntil(checkYouTubeConnections(env, env.SUPABASE_URL || SUPABASE_URL));
+    }
   },
 };
 
@@ -993,6 +973,12 @@ async function handleDeleteToken(
   if (!user) return errorResponse("Unauthorized", 401, origin);
   if (!env.SUPABASE_SECRET_KEY) return errorResponse("Not configured", 501, origin);
   try {
+    // YouTube's policies expect disconnecting to cancel our access at Google too.
+    const row = (await fetchUserTokens(user.sub, env.SUPABASE_SECRET_KEY, env.TOKEN_ENCRYPTION_KEY)).find((t) => t.id === id);
+    if (row?.platform === "youtube") {
+      const revoked = await revokeYouTubeToken(row.refresh_token || row.access_token).catch(() => false);
+      if (!revoked) console.error("[youtube] Google did not confirm the revoke; removing our copy anyway");
+    }
     const res = await fetch(`${SUPABASE_URL}/rest/v1/post_accounts?id=eq.${id}&user_id=eq.${user.sub}`, {
       method: "DELETE",
       headers: { apikey: env.SUPABASE_SECRET_KEY, Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}` },
@@ -3369,44 +3355,6 @@ async function handleImportedPosts(
   }
 }
 
-/**
- * QUARANTINE: the only gate to posting straight to a platform instead of through
- * Bundle. Bundle keeps users apart by team; our own adapters have no such wall,
- * so a direct post needs BOTH the app-review account AND that user's own stored
- * login. Never let a server-wide credential (an env secret) satisfy this: it
- * would publish one user's post on someone else's account.
- * X has no direct posting at all: every X post goes through the user's Bundle team.
- * Check with: node checks/no-shared-logins.mjs
- */
-function canPostDirect(
-  platform: Platform,
-  user: { sub: string; email?: string },
-  env: Env,
-  userTokens: PlatformToken[]
-): boolean {
-  if (!isReviewerUser(user, env)) return false;
-  const token = findToken(userTokens, platform);
-  if (!token?.access_token) return false;
-  const meta = (token.metadata || {}) as any;
-  switch (platform) {
-    case "bluesky":
-      return Boolean(token.platform_handle);
-    case "linkedin":
-    case "tiktok":
-    case "threads":
-    case "youtube":
-      return Boolean(token.platform_user_id);
-    case "facebook":
-      return Boolean(meta.page_id);
-    case "instagram":
-      return Boolean(meta.ig_user_id);
-    case "pinterest":
-      return Boolean(meta.board_id);
-    default:
-      return false;
-  }
-}
-
 function monthStamp(): string {
   const now = new Date();
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -3719,10 +3667,8 @@ async function handlePost(
         }
       }
 
-      // Bluesky posts should use the Bundle-connected account when Bundle is
-      // configured. A stale direct app-password token must not hijack posting
-      // and fail with a confusing 401. The direct adapter only applies when
-      // Bundle isn't set up at all.
+      // Bluesky posts should use the Bundle-connected account. A stale direct
+      // app-password token must not hijack posting and fail with a confusing 401.
       // Direct adapters currently publish one media item (except X, which will
       // get multi-image support with the X migration). Carousels/multi-photo go
       // through Bundle so every slide is included.
@@ -3744,22 +3690,17 @@ async function handlePost(
                 : media.length <= 1;
       const blueskyDirect =
         platform === "bluesky" &&
-        isReviewerUser(user, env) &&
+        canPostDirect(platform, user, env, userTokens) &&
         Boolean((findToken(userTokens, "bluesky")?.metadata as any)?.connection === "direct");
       const tiktokDraft = wantsTikTokDraft(platform, body.platformOptions);
       if (tiktokDraft && !bundleConfigured) {
         return { platform, success: false, error: "TikTok drafts aren't available right now. Nothing was published." };
       }
-      const preferDirect = !tiktokDraft && (
-        !bundleConfigured ||
-        (platform === "bluesky"
-          ? blueskyDirect && directSupportsMedia && directMediaOk
-          : canPostDirect(platform, user, env, userTokens) &&
-            directSupportsMedia &&
-            directMediaOk));
+      const preferDirect = !tiktokDraft && directSupportsMedia && directMediaOk &&
+        (platform === "bluesky" ? blueskyDirect : canPostDirect(platform, user, env, userTokens));
 
       if (preferDirect) {
-        return { ...(await postToPlatform(platform, text, env, mediaIds, body.replyTo, userTokens)), via: "direct" as const };
+        return { ...(await postToPlatform(platform, text, env, mediaIds, body.replyTo, userTokens, body.titles, body.platformOptions)), via: "direct" as const };
       }
 
       if (!bundleTeamId) {
@@ -3777,7 +3718,7 @@ async function handlePost(
       // otherwise surface the real Bundle error instead of a misleading
       // "X not connected". (Bluesky skips this fallback when Bundle is set up.)
       if (!tiktokDraft && platform !== "bluesky" && directSupportsMedia && canPostDirect(platform, user, env, userTokens)) {
-        return { ...(await postToPlatform(platform, text, env, mediaIds, body.replyTo, userTokens)), via: "direct" as const };
+        return { ...(await postToPlatform(platform, text, env, mediaIds, body.replyTo, userTokens, body.titles, body.platformOptions)), via: "direct" as const };
       }
       return { ...providerResult, via: "bundle" as const };
       } catch (e: any) {
@@ -3853,85 +3794,6 @@ async function persistPostHistory(
     });
   } catch {
     // History persistence is best-effort; don't fail the post.
-  }
-}
-
-/**
- * Route a post to the correct platform handler.
- */
-async function postToPlatform(
-  platform: Platform,
-  text: string,
-  env: Env,
-  mediaUrls?: string[],
-  replyTo?: string,
-  userTokens?: PlatformToken[]
-): Promise<PlatformPostResult> {
-  // Only the caller's own stored login. No env fallback: see canPostDirect.
-  const token = userTokens ? findToken(userTokens, platform) : null;
-
-  switch (platform) {
-    case "bluesky": {
-      const handle = token?.platform_handle;
-      const password = token?.access_token;
-      if (!handle || !password) return { platform, success: false, error: "Bluesky not connected" };
-      return postToBluesky(text, handle, password, mediaUrls);
-    }
-    case "linkedin": {
-      const accessToken = token?.access_token;
-      const author = token?.platform_user_id;
-      if (!accessToken || !author) return { platform, success: false, error: "LinkedIn not connected" };
-      return postToLinkedIn(text, accessToken, author, mediaUrls?.[0]);
-    }
-    case "facebook": {
-      const accessToken = token?.access_token;
-      const pageId = (token?.metadata as any)?.page_id;
-      if (!accessToken || !pageId) return { platform, success: false, error: "Facebook not connected" };
-      return postToFacebook(text, accessToken, pageId, mediaUrls?.[0]);
-    }
-    case "instagram": {
-      const accessToken = token?.access_token;
-      const igUserId = (token?.metadata as any)?.ig_user_id;
-      if (!accessToken || !igUserId) return { platform, success: false, error: "Instagram not connected" };
-      return postToInstagram(text, accessToken, igUserId, mediaUrls);
-    }
-    case "tiktok": {
-      const accessToken = token?.access_token;
-      const openId = token?.platform_user_id;
-      if (!accessToken || !openId) return { platform, success: false, error: "TikTok not connected" };
-      return postToTikTok(text, accessToken, openId, mediaUrls);
-    }
-    case "threads": {
-      const accessToken = token?.access_token;
-      const userId = (token?.metadata as any)?.threads_user_id;
-      if (!accessToken || !userId) return { platform, success: false, error: "Threads not connected" };
-      return postToThreads(text, accessToken, userId, mediaUrls);
-    }
-    case "pinterest": {
-      const accessToken = token?.access_token;
-      const boardId = (token?.metadata as any)?.board_id;
-      if (!accessToken || !boardId) {
-        return {
-          platform,
-          success: false,
-          error: "Pinterest not connected or no board selected",
-        };
-      }
-      return postToPinterest(text, accessToken, boardId, mediaUrls?.[0]);
-    }
-    case "youtube": {
-      const accessToken = token?.access_token;
-      const channelId = token?.platform_user_id;
-      if (!accessToken || !channelId) {
-        return { platform, success: false, error: "YouTube not connected" };
-      }
-      return postToYouTube(text, accessToken, channelId, mediaUrls?.[0]);
-    }
-    case "x":
-      return { platform, success: false, error: "X posts go through your connected account. Reconnect X in Accounts and try again." };
-
-    default:
-      return { platform, success: false, error: `Unknown platform: ${platform}` };
   }
 }
 

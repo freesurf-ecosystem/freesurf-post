@@ -296,7 +296,7 @@ Credentials to collect for FreeSurf Post:
 - LINKEDIN_CLIENT_SECRET
 - LINKEDIN_REDIRECT_URI = https://post.freesurf.tools/api/oauth/linkedin/callback
 - For testing: LINKEDIN_ACCESS_TOKEN and LINKEDIN_AUTHOR (the organization URN, urn:li:organization:<id>)
-The direct adapter (src/platforms/linkedin.ts) and Env fields already exist, and the app already has the page/channel target UI. Once the app is approved, we can wire the OAuth flow with the rest. Want me to add the LinkedIn app/review steps to the credential doc?
+The direct adapter (src/direct/platforms/linkedin.ts) and Env fields already exist, and the app already has the page/channel target UI. Once the app is approved, we can wire the OAuth flow with the rest. Want me to add the LinkedIn app/review steps to the credential doc?
 
 Community Management API Development Tier 
 is only requestable on apps that have no other API products. Once you added Share on LinkedIn, that app became ineligible, so the button is greyed out. I was wrong earlier when I said it wouldn’t block it — Microsoft’s FAQ confirms it does.

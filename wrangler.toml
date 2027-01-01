@@ -42,7 +42,8 @@ crons = ["*/5 * * * *"]
 [vars]
 ENVIRONMENT = "production"
 REVIEWER_EMAILS = "reviewer@freesurf.tools"
-DIRECT_CONNECT_PLATFORMS = "linkedin,facebook,instagram,threads,tiktok,pinterest,youtube"
+# Direct connections (src/direct) are for the test account only. Empty turns them all off.
+DIRECT_CONNECT_PLATFORMS = "bluesky,linkedin,facebook,instagram,threads,tiktok,pinterest,youtube"
 POST_DAILY_PER_USER = "300"
 POST_MONTHLY_PER_ACCOUNT = "500"
 POST_MONTHLY_PER_USER = "500"

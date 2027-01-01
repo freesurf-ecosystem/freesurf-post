@@ -1,4 +1,4 @@
-import type { PlatformPostResult, PlatformMetrics } from "../types";
+import type { PlatformPostResult, PlatformMetrics } from "../../types";
 
 const API_BASE = "https://graph.facebook.com/v25.0";
 
