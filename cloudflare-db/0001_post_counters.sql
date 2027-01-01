@@ -1,5 +1,5 @@
 -- Rate-limit counters (migrated off Workers KV).
--- Applied via: npx wrangler d1 execute freesurf-post-rate-limits --file=./migrations/0001_post_counters.sql
+-- Applied via: npx wrangler d1 execute freesurf-post-rate-limits --file=./cloudflare-db/0001_post_counters.sql
 
 CREATE TABLE IF NOT EXISTS post_counters (
   key TEXT PRIMARY KEY,
