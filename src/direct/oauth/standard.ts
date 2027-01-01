@@ -57,7 +57,8 @@ const THREADS_SCOPE =
 const TIKTOK_SCOPE = "user.info.basic,video.publish,video.upload";
 const PINTEREST_SCOPE = "pins:read,pins:write,boards:read,boards:write,user_accounts:read";
 const YOUTUBE_SCOPE =
-  "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly";
+  // Upload and schedule videos, show which channel is connected, and read and reply to comments.
+  "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl";
 
 export function standardProviderForPlatform(platform: string): StandardProvider | null {
   switch (platform) {

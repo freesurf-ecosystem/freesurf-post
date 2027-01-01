@@ -903,6 +903,17 @@ curl -X POST https://post.freesurf.tools/api/credits/topup \
 
       <!-- Comments -->
       <section id="view-inbox" class="view hidden">
+        <div class="card hidden" id="youtube-comments-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">YouTube comments</h2>
+              <p class="card-subtitle">The newest comments on your connected channel. Test account only.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="youtube-comments-load">Load comments</button>
+          </div>
+          <div id="youtube-comments-note" role="status" style="font-size:0.85rem;color:var(--text-muted);"></div>
+          <div id="youtube-comments"></div>
+        </div>
         <div class="card">
           <div class="card-header">
             <div>

@@ -20,7 +20,8 @@ export async function postToPlatform(
   replyTo?: string,
   userTokens?: PlatformToken[],
   titles?: Record<string, string>,
-  platformOptions?: Record<string, Record<string, unknown>>
+  platformOptions?: Record<string, Record<string, unknown>>,
+  publishAt?: string
 ): Promise<PlatformPostResult> {
   // Only the caller's own stored login. No env fallback: see canPostDirect.
   const token = userTokens ? findToken(userTokens, platform) : null;
@@ -82,7 +83,7 @@ export async function postToPlatform(
       if (!accessToken) {
         return { platform, success: false, error: "YouTube access has ended. Reconnect YouTube in Accounts and try again." };
       }
-      return postToYouTube(text, accessToken, mediaUrls?.[0], { ...platformOptions?.youtube, title: titles?.youtube });
+      return postToYouTube(text, accessToken, mediaUrls?.[0], { ...platformOptions?.youtube, title: titles?.youtube, publishAt });
     }
     case "x":
       return { platform, success: false, error: "X posts go through your connected account. Reconnect X in Accounts and try again." };

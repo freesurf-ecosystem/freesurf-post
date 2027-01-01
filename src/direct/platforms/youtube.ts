@@ -7,6 +7,8 @@ export interface YouTubeOptions {
   privacy?: unknown;
   madeForKids?: unknown;
   containsSyntheticMedia?: unknown;
+  /** ISO time. YouTube keeps the video private and makes it public then. */
+  publishAt?: string;
 }
 
 const fail = (error: string): PlatformPostResult => ({ platform: "youtube", success: false, error });
@@ -108,6 +110,10 @@ export async function postToYouTube(
     return fail("YouTube visibility must be PUBLIC, UNLISTED, or PRIVATE.");
   }
 
+  if (options.publishAt && privacyStatus !== "public") {
+    return fail("YouTube makes scheduled videos public. Choose Public, or upload now without a schedule.");
+  }
+
   try {
     const mediaRes = await fetch(mediaUrl);
     if (!mediaRes.ok || !mediaRes.body) return fail(`Could not fetch video (${mediaRes.status}).`);
@@ -128,7 +134,8 @@ export async function postToYouTube(
         body: JSON.stringify({
           snippet: { title, description: text },
           status: {
-            privacyStatus,
+            privacyStatus: options.publishAt ? "private" : privacyStatus,
+            ...(options.publishAt ? { publishAt: options.publishAt } : {}),
             ...(typeof options.madeForKids === "boolean" ? { selfDeclaredMadeForKids: options.madeForKids } : {}),
             ...(typeof options.containsSyntheticMedia === "boolean"
               ? { containsSyntheticMedia: options.containsSyntheticMedia }

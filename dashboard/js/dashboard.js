@@ -558,6 +558,7 @@ function renderAuthUI() {
   document.documentElement.dataset.reviewer = reviewerMode ? "true" : "false";
   $("#reviewer-badge")?.classList.toggle("hidden", !reviewerMode);
   $("#youtube-direct")?.classList.toggle("hidden", !reviewerMode);
+  $("#youtube-comments-card")?.classList.toggle("hidden", !reviewerMode);
   const directMediaToggle = $("#direct-media-toggle");
   if (directMediaToggle) {
     directMediaToggle.checked = reviewerMode;
@@ -4947,3 +4948,80 @@ Object.assign(window, {
 
 init();
 
+// ── YouTube comments (direct-connection test, test account only) ──
+async function youtubeComments(options = {}) {
+  const res = await apiFetch(`/api/direct/youtube/comments`, {
+    ...options,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+  });
+  const data = await readJson(res);
+  if (!res.ok) throw new Error(data?.error || `YouTube comments failed (HTTP ${res.status}).`);
+  return data;
+}
+
+function youtubeCommentRow(comment, isReply) {
+  const row = document.createElement("div");
+  row.style.cssText = `padding:12px 0;border-top:1px solid var(--border);${isReply ? "margin-left:24px;" : ""}`;
+  const who = document.createElement("strong");
+  who.textContent = comment.author;
+  const when = document.createElement("span");
+  when.style.cssText = "font-size:0.75rem;color:var(--text-muted);margin-left:8px;";
+  when.textContent = comment.publishedAt ? new Date(comment.publishedAt).toLocaleString() : "";
+  const text = document.createElement("div");
+  text.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px;";
+  text.textContent = comment.text;
+  row.append(who, when, text);
+  return row;
+}
+
+function youtubeReplyForm(comment, row) {
+  const form = document.createElement("form");
+  form.style.cssText = "display:flex;gap:8px;margin-top:8px;";
+  const input = document.createElement("input");
+  input.className = "form-input";
+  input.placeholder = "Write a reply";
+  input.setAttribute("aria-label", `Reply to ${comment.author}`);
+  const send = document.createElement("button");
+  send.className = "btn btn-primary btn-sm";
+  send.textContent = "Reply";
+  form.append(input, send);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text || send.disabled) return;
+    send.disabled = true;
+    try {
+      await youtubeComments({ method: "POST", body: JSON.stringify({ commentId: comment.id, text }) });
+      input.value = "";
+      row.append(youtubeCommentRow({ author: "You", text, publishedAt: new Date().toISOString() }, true));
+      $("#youtube-comments-note").textContent = "Reply sent.";
+    } catch (err) {
+      $("#youtube-comments-note").textContent = err.message;
+    } finally {
+      send.disabled = false;
+    }
+  });
+  return form;
+}
+
+$("#youtube-comments-load")?.addEventListener("click", async (e) => {
+  const note = $("#youtube-comments-note");
+  const list = $("#youtube-comments");
+  e.target.disabled = true;
+  note.textContent = "Loading…";
+  list.replaceChildren();
+  try {
+    const { items } = await youtubeComments();
+    note.textContent = items.length ? "" : "No comments yet.";
+    for (const comment of items) {
+      const row = youtubeCommentRow(comment);
+      if (comment.canReply) row.append(youtubeReplyForm(comment, row));
+      for (const reply of comment.replies) row.append(youtubeCommentRow(reply, true));
+      list.append(row);
+    }
+  } catch (err) {
+    note.textContent = err.message;
+  } finally {
+    e.target.disabled = false;
+  }
+});

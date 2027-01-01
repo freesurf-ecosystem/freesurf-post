@@ -11,6 +11,7 @@ import { getThreadsMetrics } from "./direct/platforms/threads";
 import { checkYouTubeConnections, revokeYouTubeToken } from "./direct/platforms/youtube";
 import { canPostDirect, directConnectEnabled, isReviewerUser } from "./direct/gate";
 import { postToPlatform } from "./direct/post";
+import { handleYouTubeComments } from "./direct/youtube-comments";
 import { fetchUserTokens, findToken, listConnectedProfiles, type PlatformToken } from "./tokens";
 import { validateMediaFile, storeMedia, getMedia, deleteMedia, mediaResponse } from "./direct/media/pipeline";
 import { startStandardOAuth, completeStandardOAuth, type StandardProvider } from "./direct/oauth/standard";
@@ -610,6 +611,14 @@ async function handleApi(
   // --- GET /api/music/tiktok — TikTok CML trending tracks ---
   if (url.pathname === "/api/music/tiktok" && request.method === "GET") {
     return handleTiktokMusicSearch(request, env, origin, h);
+  }
+
+  // --- /api/direct/youtube/comments — read and reply to comments (test account only, see src/direct) ---
+  if (url.pathname === "/api/direct/youtube/comments") {
+    const user = await authenticateRequest(request, env);
+    if (!user) return errorResponse("Unauthorized", 401, origin);
+    const { status, body } = await handleYouTubeComments(request, user, env);
+    return json(body, status, h);
   }
 
   // --- POST /api/comments/import — start Bundle comment import ---
@@ -4124,6 +4133,24 @@ async function handleSchedule(
   const bundleTeamId = env.SOCIAL_API_PROVIDER_KEY
     ? await resolveTeamId(user.sub, body.teamId, body.team, env)
     : null;
+
+  // Sandbox: a video in our own storage goes to YouTube now, and YouTube publishes it at the chosen time.
+  const directMedia = mediaIds.length > 0 && mediaIds.every((id) => /^https?:\/\//.test(id));
+  if (directMedia && body.platforms.includes("youtube") && canPostDirect("youtube", user, env, scheduleTokens)) {
+    if (body.platforms.length > 1) return errorResponse("In the direct test, schedule YouTube on its own.", 400, origin);
+    const extra = body as { titles?: Record<string, string>; platformOptions?: Record<string, Record<string, unknown>> };
+    let result: PlatformPostResult;
+    try {
+      result = await postToPlatform("youtube", text, env, mediaIds, undefined, scheduleTokens, extra.titles, extra.platformOptions, scheduledAt.toISOString());
+    } catch (e) {
+      return errorResponse(e instanceof Error ? e.message : "Scheduling failed", 502, origin);
+    }
+    if (!result.success) return errorResponse(result.error || "Scheduling failed", 502, origin);
+    await recordPostQuota(user, env, body.platforms, body.teamId, body.team, scheduleTokens);
+    const id = crypto.randomUUID();
+    await persistPostHistory(env, user.sub, id, text, mediaIds, [{ ...result, via: "direct" }], bundleTeamId);
+    return json({ id, scheduledAt: scheduledAt.toISOString(), platforms: body.platforms, postUrl: result.postUrl, via: "direct" }, 201, headers);
+  }
 
   try {
     const res = await fetch(`${env.SUPABASE_URL || "https://jstojewashwoswsskwjk.supabase.co"}/rest/v1/post_posts`, {
