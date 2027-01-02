@@ -71,7 +71,7 @@ let scheduledPosts = [];
 let currentView = "compose";
 // Onboarding (post-sign-in): terms/privacy acceptance + the two marketing
 // opt-ins. Anyone missing any of the three is asked again on their next login.
-const TERMS_VERSION = "2027.01.01";
+const TERMS_VERSION = "2027.01.02";
 
 // ── Signup source (first-touch, aggregated) ──
 // On the first visit, remember the referring site's hostname and any ?ref= / utm_source,
